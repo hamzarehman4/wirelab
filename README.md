@@ -27,9 +27,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/demo.gif" alt="Demo: opening the Traffic light example, pressing Start, the lights changing while the Serial Monitor prints Stop and Go, then the same circuit in 3D, 2D and as a schematic" width="100%">
+  <img src="docs/images/demo.gif" alt="Demo: opening a weather station project and pressing Start. The OLED screen on the 3D bench shows 25.0 C, and follows as the temperature slider moves up to 42 and, in the dark theme, down to -5. Then the same circuit in 2D and as a schematic" width="100%">
   <br>
-  <sub>Open an example, press Start, and watch your code run the circuit.</sub>
+  <sub>Press Start and your code runs the circuit. Move the sensor's slider, and the sketch reads it and redraws the screen.</sub>
 </p>
 
 ---
@@ -86,16 +86,20 @@ No account, no cloud. Your projects live in your own Postgres database, and once
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/running-2d.png" alt="An 8×8 LED matrix showing a smiley, driven by the running sketch in the 2D view"><br><sub><b>2D view</b>: a MAX7219 LED matrix answering the sketch</sub></td>
-    <td width="50%" align="center"><img src="docs/images/schematic.png" alt="Schematic drawn automatically from the wiring"><br><sub><b>Schematic</b>: drawn automatically from your wiring</sub></td>
+    <td width="50%" align="center"><img src="docs/images/bench-3d.png" alt="The 3D bench in the dark theme: an Arduino Uno driving an 8×8 LED matrix that shows a smiley, with the code and pin readings beside it"><br><sub><b>3D bench</b>: a MAX7219 LED matrix run by the sketch, in the dark theme</sub></td>
+    <td width="50%" align="center"><img src="docs/images/running-2d.png" alt="A keypad lock in the 2D view: after typing the code, the servo has turned and the Serial Monitor says Open"><br><sub><b>2D view</b>: type the code on the keypad, and the servo opens the lock</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/guided.png" alt="A guided project with step-by-step instructions next to the 3D bench"><br><sub><b>Guided projects</b>: every step is checked as you build</sub></td>
-    <td width="50%" align="center"><img src="docs/images/projects.png" alt="The projects page: the Blink circuit drawn as a circuit board with its LED lit, one-click examples, saved projects and guided projects"><br><sub><b>Projects</b>: start from an example, or pick up your own work</sub></td>
+    <td width="50%" align="center"><img src="docs/images/guided.png" alt="The Traffic light guided project: three steps ticked off, and the fourth watching each LED light up on the 3D bench"><br><sub><b>Guided projects</b>: every step is checked as you build</sub></td>
+    <td width="50%" align="center"><img src="docs/images/schematic.png" alt="A schematic with a resistor, an LED and a potentiometer, drawn automatically from the wiring"><br><sub><b>Schematic</b>: drawn automatically from your wiring</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/parts.png" alt="The parts library: categories with counts and 3D pictures of each part"><br><sub><b>Parts library</b>: 71 parts, and which ones run with your sketch</sub></td>
-    <td width="50%" align="center"><img src="docs/images/parts-sheet.png" alt="A part's details: whether it runs with your sketch, its supply, notes and pins"><br><sub><b>Part details</b>: supply, notes and every pin</sub></td>
+    <td width="50%" align="center"><img src="docs/images/assistant.png" alt="The assistant answering why the LED needs a resistor, next to a bench where WireLab has marked an LED wired without one"><br><sub><b>AI assistant</b>: ask about the circuit in front of you, here with a small local model</sub></td>
+    <td width="50%" align="center"><img src="docs/images/ai-settings.png" alt="AI settings: OpenAI, Claude, Gemini, OpenRouter, Groq, Ollama or any OpenAI-compatible address"><br><sub><b>AI settings</b>: your own key, or a free model on your computer</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/projects.png" alt="The projects page: the Blink circuit drawn as a circuit board with its LED lit, one-click examples and saved projects"><br><sub><b>Projects</b>: start from an example, or pick up your own work</sub></td>
+    <td width="50%" align="center"><img src="docs/images/parts.png" alt="The parts library showing output devices: 3D pictures of a buzzer, a servo, a motor, a relay and an OLED display"><br><sub><b>Parts library</b>: 71 parts, and which ones run with your sketch</sub></td>
   </tr>
 </table>
 
