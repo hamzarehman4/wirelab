@@ -1,32 +1,168 @@
-<p align="center"><img src="public/wirelab-logo.png" alt="WireLab" width="280"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/wirelab-logo-dark.png">
+    <img src="public/wirelab-logo.png" alt="WireLab" width="240">
+  </picture>
+</p>
 
-# WireLab
+<h3 align="center">Build Arduino circuits on a 3D breadboard, write the code, and watch it run before you touch a real wire.</h3>
 
-Build Arduino circuits on a 3D breadboard, write the code, and run it on screen before you wire real parts. It runs on your own computer: no account, and your projects stay in your own Postgres database.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-00b4da?style=flat-square" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/node-%E2%89%A5%2022.9-14213c?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node 22.9 or newer">
+  <img src="https://img.shields.io/badge/Next.js-15-14213c?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 15">
+  <img src="https://img.shields.io/badge/React-19-14213c?style=flat-square&logo=react&logoColor=white" alt="React 19">
+  <img src="https://img.shields.io/badge/three.js-3D-14213c?style=flat-square&logo=threedotjs&logoColor=white" alt="three.js">
+  <img src="https://img.shields.io/badge/PostgreSQL-16-14213c?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16">
+  <img src="https://img.shields.io/badge/Docker-ready-14213c?style=flat-square&logo=docker&logoColor=white" alt="Docker">
+</p>
 
-- **Bench** — 3D, 2D and schematic views, jumper wires, a multimeter, and a parts library with sensors, displays and motors
-- **Simulation** — your compiled sketch runs on an emulated ATmega328P (Arduino Uno and Nano), and the parts on the bench answer it
-- **Circuit checks** — common wiring mistakes, plus estimated voltages and currents
-- **Code** — editor, Serial Monitor and Plotter, a starting sketch written from your wiring, upload to a real board over USB (Chrome or Edge)
-- **Learning** — 18 guided projects that check each step as you build
-- **AI assistant** (optional) — with any OpenAI-compatible provider, or a local model through Ollama
+<p align="center">
+  <a href="#-quick-start"><b>Quick start</b></a> ·
+  <a href="#-features"><b>Features</b></a> ·
+  <a href="#-guided-projects"><b>Guided projects</b></a> ·
+  <a href="#-development"><b>Development</b></a> ·
+  <a href="docs/architecture.md"><b>Architecture</b></a>
+</p>
 
-Voltages and currents are estimates, and passing the checks doesn't prove a circuit is safe.
+<p align="center">
+  <img src="docs/images/bench-3d.png" alt="WireLab running a traffic-light sketch on a 3D Arduino Uno, with live pin states and the Serial Monitor" width="100%">
+</p>
 
-## Run it
+---
 
-You need [Docker](https://docs.docker.com/get-docker/).
+WireLab is a circuit lab that runs on your own computer. Drop an Arduino and parts onto a breadboard, wire them up, and press **Start**: your sketch is compiled with the real Arduino toolchain and runs on an emulated ATmega328P in the browser, and the LEDs, displays, motors and sensors on the bench react to it. When it works, upload the same code to a real Uno or Nano over USB.
+
+No account, no cloud. Your projects live in your own Postgres database, and once it is set up nothing is fetched from the internet.
+
+## ✨ Features
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🔌 A real bench</h3>
+      Switch between <b>3D, 2D and schematic</b> views of the same circuit. Jumper or solid-core wires, a working <b>multimeter</b>, and a library of <b>70+ parts</b>: LEDs, buttons, transistors, sensors, displays, motors and power modules.
+    </td>
+    <td width="50%" valign="top">
+      <h3>⚡ Real code, really running</h3>
+      Sketches compile with <code>arduino-cli</code> and run on an <b>emulated ATmega328P</b> (<a href="https://github.com/wokwi/avr8js">avr8js</a>) in a Web Worker. Common libraries just work: Servo, LiquidCrystal, Adafruit SSD1306, DHT, NeoPixel, LedControl, IRremote and more.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>🩺 Circuit checks</h3>
+      Catches common wiring mistakes as you build and <b>estimates voltages and currents</b>, so you see when a missing resistor would cook an LED.
+    </td>
+    <td valign="top">
+      <h3>💻 A proper editor</h3>
+      Monaco editor, <b>Serial Monitor and Plotter</b>, code snippets, and a starting sketch written from your wiring. <b>Upload to a real board</b> over USB from Chrome or Edge.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>🎓 Learn by building</h3>
+      <b>18 guided projects</b> that check each step as you go, with short concept cards and a printable build sheet with the parts list and wiring table.
+    </td>
+    <td valign="top">
+      <h3>🤖 AI assistant (optional)</h3>
+      Ask about your circuit, find mistakes and get code suggestions. Works with any <b>OpenAI-compatible API</b>, or fully local with <b>Ollama</b>.
+    </td>
+  </tr>
+</table>
+
+> [!NOTE]
+> Voltages and currents are estimates. Passing the checks doesn't prove a circuit is safe to build.
+
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/running-2d.png" alt="An 8×8 LED matrix showing a smiley, driven by the running sketch in the 2D view"></td>
+    <td width="50%"><img src="docs/images/schematic.png" alt="Schematic drawn automatically from the wiring"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>2D view</b>: a MAX7219 LED matrix answering the sketch</sub></td>
+    <td align="center"><sub><b>Schematic</b>: drawn automatically from your wiring</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/guided.png" alt="A guided project with step-by-step instructions next to the 3D bench"></td>
+    <td width="50%"><img src="docs/images/projects.png" alt="The projects page with saved projects and guided projects"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Guided projects</b>: every step is checked as you build</sub></td>
+    <td align="center"><sub><b>Projects</b>: your work, saved with version history</sub></td>
+  </tr>
+</table>
+
+## 🚀 Quick start
+
+All you need is [Docker](https://docs.docker.com/get-docker/).
 
 ```sh
+git clone https://github.com/hamzarehman4/wirelab.git
+cd wirelab
 cp .env.example .env
 docker compose up -d
 ```
 
-Open <http://localhost:3000>. The first start builds the images and downloads the Arduino compiler, so it takes several minutes.
+Open **<http://localhost:3000>** and pick an example to start.
 
-## Work on the code
+> [!TIP]
+> The first start builds the images and downloads the Arduino compiler, so it takes several minutes. After that it starts in seconds.
 
-You also need Node 22.9 or newer.
+## 🎓 Guided projects
+
+| Beginner | | | Intermediate |
+|---|---|---|---|
+| Blink an LED | Potentiometer dimmer | 7-segment counter | Parking sensor |
+| Traffic light | Buzzer melody | Electronic dice | Weather station |
+| Button and LED | Night light | Reaction game | Keypad lock |
+| Fade an LED | Thermometer | Servo sweep | Real-time clock |
+| | | | Automatic plant watering |
+| | | | Joystick-controlled servo |
+
+There are also 12 starter projects, from a rotary encoder counter to a 28BYJ-48 stepper motor and an IR remote.
+
+## 🧩 How it works
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI["Bench · Editor · Serial"]
+    W["Web Worker<br/>emulated ATmega328P"]
+    USB["Web Serial<br/>upload to a real board"]
+  end
+  subgraph Server["Next.js server"]
+    API["API routes"]
+  end
+  DB[("PostgreSQL<br/>projects & versions")]
+  C["Compile service<br/>arduino-cli in Docker"]
+  AI["AI provider<br/>(optional)"]
+
+  UI -- "sketch" --> API
+  API -- "compile" --> C
+  C -- "HEX" --> API
+  API -- "HEX" --> UI
+  UI --> W
+  W -- "pins, serial, I²C" --> UI
+  UI --> USB
+  API <--> DB
+  API -.-> AI
+```
+
+| Layer | Built with |
+|---|---|
+| Interface | Next.js 15, React 19, Tailwind CSS, Monaco editor |
+| 3D bench | three.js and React Three Fiber. Every model is drawn in code, nothing is downloaded. |
+| Simulation | avr8js, plus simulated devices: LCD1602, SSD1306 OLED, BMP280, DS18B20, MAX7219, TM1637 and more |
+| Storage | PostgreSQL 16 with plain SQL migrations |
+| Compiler | arduino-cli with the AVR core, in its own isolated container |
+
+More detail is in [docs/architecture.md](docs/architecture.md).
+
+## 🛠️ Development
+
+You need Docker and Node 22.9 or newer.
 
 ```sh
 npm install
@@ -35,35 +171,63 @@ npm run services     # Postgres and the compiler, in Docker
 npm run dev          # http://localhost:3000
 ```
 
-`npm run dev` applies new database migrations by itself. If the whole Lab is already running in Docker, stop its web app first (`docker compose stop app`), because both use port 3000.
+`npm run dev` applies new database migrations by itself. If the whole app is already running in Docker, stop its web container first (`docker compose stop app`), because both use port 3000.
 
 | Command | What it does |
 |---|---|
 | `npm test` | Unit tests. Nothing else needs to be running. |
 | `npm run test:compile` | Compile service tests. The compiling ones need `arduino-cli` with `arduino:avr` and are skipped without it. |
-| `npm run test:browser` | The whole Lab in Chrome. Run `npm run build` and `npm run services` first. |
+| `npm run test:browser` | The whole app in Chrome. Run `npm run build` and `npm run services` first. |
 | `npm run build` | Production build |
 
-To run the storage tests on a real server instead of the built-in one:
+To run the storage tests on a real Postgres server instead of the built-in one:
 `TEST_DATABASE_URL=postgres://lab:lab@127.0.0.1:5432/lab npm test`
 
-## Settings
+<details>
+<summary><b>Project structure</b></summary>
 
-All settings are in `.env`; [.env.example](.env.example) explains each one. If port 5432, 10000 or 3000 is taken, change `POSTGRES_PORT` (and the port in `DATABASE_URL`), `COMPILE_PORT` (and `COMPILE_URL`) or `APP_PORT`.
+```
+app/               pages and API routes (projects, compile, assistant)
+components/        the interface: bench, editor, panels
+  three/           the 3D bench and its models
+lib/               logic shared by browser and server
+  avr/             the virtual board and its devices
+  learn/           guided projects and their checks
+  upload/          upload to a real Uno or Nano
+db/migrations/     SQL migrations, applied in name order
+services/compile/  sketch → HEX compile service (Docker)
+test/              unit and browser tests
+```
 
-**There is no sign-in.** Every port is open to this computer only. Don't put the Lab on a public address as it is: anyone who can reach it can read and change every project.
+</details>
 
-## Your data
+## ⚙️ Settings
 
-Projects are in the `db` Docker volume. `docker compose down` keeps them; `docker compose down -v` deletes them.
+All settings are in `.env`, and [.env.example](.env.example) explains each one. If port 5432, 10000 or 3000 is taken, change `POSTGRES_PORT` (and the port in `DATABASE_URL`), `COMPILE_PORT` (and `COMPILE_URL`) or `APP_PORT`.
 
-- Back up everything: `docker compose exec -T db pg_dump -U lab lab > backup.sql`
-- One project: **Download** in its menu on the Projects page. **Import** opens the file again, here or on another computer.
+To turn on the AI assistant, set `AI_BASE_URL`, `AI_MODEL` and, if your provider needs one, `AI_API_KEY`. With Ollama on the same computer, `AI_BASE_URL` is `http://127.0.0.1:11434/v1`, or `http://host.docker.internal:11434/v1` when the app runs in Docker.
 
-## How it's built
+> [!WARNING]
+> **There is no sign-in.** Every port is open to this computer only. Don't put WireLab on a public address as it is: anyone who can reach it can read and change every project.
 
-See [docs/architecture.md](docs/architecture.md).
+## 💾 Your data
 
-## License
+Projects are stored in the `db` Docker volume. `docker compose down` keeps them; `docker compose down -v` deletes them.
 
-[MIT](LICENSE)
+- **Back up everything:** `docker compose exec -T db pg_dump -U lab lab > backup.sql`
+- **One project:** use **Download** in its menu on the Projects page. **Import** opens the file again, on this computer or another one.
+- **Versions:** a snapshot is saved automatically while you edit, and you can name and restore versions from the **Versions** button.
+
+## 🤝 Contributing
+
+Issues and pull requests are welcome. Before you open a pull request:
+
+1. Run `npm test`, and `npm run test:browser` if you changed the interface.
+2. For a database change, add a new file in `db/migrations/`. Don't edit one that has already been released.
+3. Keep parts and boards in one place: `lib/components.js`, `lib/parts/` and `lib/boards.js`.
+
+## 📄 License
+
+WireLab is released under the [MIT License](LICENSE).
+
+<p align="center"><sub>Made for makers, students and anyone who wants to see a circuit work before building it.</sub></p>
