@@ -74,7 +74,7 @@ No account, no cloud. Your projects live in your own Postgres database, and once
     </td>
     <td valign="top">
       <h3>🤖 AI assistant (optional)</h3>
-      Ask about your circuit, find mistakes and get code suggestions. Works with any <b>OpenAI-compatible API</b>, or fully local with <b>Ollama</b>.
+      Ask about your circuit, find mistakes and get code suggestions. Bring your own key for <b>OpenAI, Claude, Gemini, OpenRouter or Groq</b>, or stay fully local with <b>Ollama</b>. Set up several models and switch between them in the chat.
     </td>
   </tr>
 </table>
@@ -211,7 +211,7 @@ test/              unit and browser tests
 
 All settings are in `.env`, and [.env.example](.env.example) explains each one. If port 5432, 10000 or 3000 is taken, change `POSTGRES_PORT` (and the port in `DATABASE_URL`), `COMPILE_PORT` (and `COMPILE_URL`) or `APP_PORT`.
 
-To turn on the AI assistant, set `AI_BASE_URL`, `AI_MODEL` and, if your provider needs one, `AI_API_KEY`. With Ollama on the same computer, `AI_BASE_URL` is `http://127.0.0.1:11434/v1`, or `http://host.docker.internal:11434/v1` when the app runs in Docker.
+**The AI assistant** is set up in the app: open **AI settings**, choose a provider, paste your key and pick the models. Nothing needs a restart. For a free model on your own computer, install [Ollama](https://ollama.com), get a model (`ollama pull llama3.2`) and choose Ollama; this works from Docker too (on Linux, start Ollama with `OLLAMA_HOST=0.0.0.0` so the container can reach it). You can also set a provider in `.env` with `AI_BASE_URL`, `AI_MODEL` and `AI_API_KEY`.
 
 > [!WARNING]
 > **There is no sign-in.** Every port is open to this computer only. Don't put WireLab on a public address as it is: anyone who can reach it can read and change every project. Requests addressed to any name other than `localhost` or `127.0.0.1` are refused; add trusted names to `ALLOWED_HOSTS`.

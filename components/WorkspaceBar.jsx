@@ -94,7 +94,7 @@ function Choice({ label, options, value, onChange, ...rest }) {
   );
 }
 
-function MoreMenu({ history, onVersions, onSearch, onBuildSheet, onHelp, level, onLevel }) {
+function MoreMenu({ history, onVersions, onSearch, onBuildSheet, onAi, onHelp, level, onLevel }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
   const { choice } = useTheme();
@@ -117,6 +117,7 @@ function MoreMenu({ history, onVersions, onSearch, onBuildSheet, onHelp, level, 
           </div>
           <MenuItem icon="search" label="Search parts and actions" hint={`${modKey()} K`} onClick={pick(onSearch)} />
           <MenuItem icon="print" label="Build it for real" onClick={pick(onBuildSheet)} />
+          <MenuItem icon="sparkle" label="AI settings" onClick={pick(onAi)} data-ai-open />
           <MenuItem icon="book" label="How to wire, and shortcuts" onClick={pick(onHelp)} data-help-button />
           <div className="my-1 h-px bg-slate-200" />
           <Choice label="Theme" options={THEMES} value={choice} onChange={setTheme} data-theme-choice />
@@ -191,7 +192,7 @@ const VIEWS = [
   ["schematic", "Schematic", "Schematic: the circuit as a diagram, drawn from your wiring (read-only)"]
 ];
 
-export default function WorkspaceBar({ name, nameDraft, onNameDraft, onCommitName, onLeave, board, onBoard, save, checks, view, webgl, onView, history, onVersions, onSearch, onBuildSheet, onHelp, level, onLevel, run, upload }) {
+export default function WorkspaceBar({ name, nameDraft, onNameDraft, onCommitName, onLeave, board, onBoard, save, checks, view, webgl, onView, history, onVersions, onSearch, onBuildSheet, onAi, onHelp, level, onLevel, run, upload }) {
   return (
     <header className="relative z-40 flex h-[52px] shrink-0 items-center gap-1 bg-mask px-2 text-silk sm:gap-2 sm:px-2.5" data-workspace-bar>
       <a href="/" onClick={onLeave} className={`flex h-9 shrink-0 items-center gap-1 rounded-lg pl-1 pr-1.5 text-silk-muted transition-colors hover:bg-white/10 hover:text-silk ${focusDark}`} title="All projects" aria-label="Back to all projects">
@@ -271,7 +272,7 @@ export default function WorkspaceBar({ name, nameDraft, onNameDraft, onCommitNam
         <button type="button" className={`${barIcon} max-sm:hidden`} onClick={onSearch} title="Search parts and actions (Ctrl K or ⌘ K)" aria-label="Search parts and actions" data-search-button>
           <LabIcon name="search" />
         </button>
-        <MoreMenu history={history} onVersions={onVersions} onSearch={onSearch} onBuildSheet={onBuildSheet} onHelp={onHelp} level={level} onLevel={onLevel} />
+        <MoreMenu history={history} onVersions={onVersions} onSearch={onSearch} onBuildSheet={onBuildSheet} onAi={onAi} onHelp={onHelp} level={level} onLevel={onLevel} />
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         {!run.uploading ? (

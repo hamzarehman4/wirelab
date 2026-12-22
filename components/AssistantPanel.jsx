@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { getComponentDef } from "../lib/components";
 import Markdown from "./Markdown";
-import { labFetch } from "./labApi";
-import { LabIcon, Spinner, btn, btnPrimary } from "./labUi";
+import { LabIcon, Spinner, btn, btnPrimary, iconBtn } from "./labUi";
+import { chooseModel, useAi } from "./useAi";
 
 /**
  * The electronics assistant. It reads the saved project (the editor saves first) and answers with
@@ -47,6 +47,7 @@ const partName = (type) => getComponentDef(type)?.name || type;
 /**
  * @param {{
  *   question?: { text: string; n: number } | null;  // asked from the search box; a new `n` asks it
+ *   onSettings: () => void;  // opens AI settings
  *   projectId: string; selection: { parts: string[] }; activeFile: string;
  *   serialBufferRef: import("react").MutableRefObject<string[]>;
  *   flushSave: () => Promise<boolean>;
@@ -54,7 +55,7 @@ const partName = (type) => getComponentDef(type)?.name || type;
  *   onReviewCode: (proposal: { file: string; content: string }, onApplied: () => void) => void;
  * }} props
  */
-export default function AssistantPanel({ question = null, projectId, selection, activeFile, serialBufferRef, flushSave, onApplyCircuit, onReviewCode }) {
+export default function AssistantPanel({ question = null, onSettings, projectId, selection, activeFile, serialBufferRef, flushSave, onApplyCircuit, onReviewCode }) {
   const storeKey = `electronic-lab-chat:${projectId}`;
   const [messages, setMessages] = useState(() => {
     if (typeof window === "undefined") return [];
@@ -68,19 +69,9 @@ export default function AssistantPanel({ question = null, projectId, selection, 
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [includeSerial, setIncludeSerial] = useState(false);
-  const [setup, setSetup] = useState(null); // { configured, model } once known
+  const ai = useAi();
   const abortRef = useRef(null);
   const listRef = useRef(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    labFetch("/api/assistant")
-      .then((r) => !cancelled && setSetup(r))
-      .catch(() => {}); // asking a question shows the real error
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     try {
@@ -123,6 +114,7 @@ export default function AssistantPanel({ question = null, projectId, selection, 
         body: JSON.stringify({
           projectId,
           message,
+          ...(ai.current ? { model: { connection: ai.current.connection, model: ai.current.model } } : {}),
           history,
           selection: selection.parts,
           activeFile,
@@ -131,7 +123,7 @@ export default function AssistantPanel({ question = null, projectId, selection, 
       });
       if (!res.ok || !res.headers.get("content-type")?.includes("text/event-stream")) {
         const data = await res.json().catch(() => ({}));
-        patchMsg(id, { streaming: false, error: data.error || `The assistant couldn't answer (${res.status}).` });
+        patchMsg(id, { streaming: false, error: data.error || `The assistant couldn't answer (${res.status}).`, settings: data.code === "NO_LLM" });
         return;
       }
       const reader = res.body.getReader();
@@ -161,7 +153,7 @@ export default function AssistantPanel({ question = null, projectId, selection, 
             patchMsg(id, { streaming: false, raw: "", text: ev.text || (ev.code?.length || ev.circuit ? "Here's a proposal:" : "(No answer.)"), code: ev.code || [], circuit: ev.circuit || null, notes: ev.notes || [], model: ev.model, applied: { code: [], circuit: false } });
           } else if (ev.type === "error") {
             finished = true;
-            patchMsg(id, { streaming: false, raw: "", error: ev.error });
+            patchMsg(id, { streaming: false, raw: "", error: ev.error, settings: ev.settings });
           }
         }
       }
@@ -184,20 +176,44 @@ export default function AssistantPanel({ question = null, projectId, selection, 
     if (question) void askRef.current(question.text);
   }, [question]);
 
-  if (setup && !setup.configured) {
+  if (ai.loaded && !ai.models.length) {
     return (
       <div className="p-3 text-[13px] leading-relaxed text-slate-600" data-assistant-setup>
-        <p className="font-medium text-slate-900">The AI assistant is off</p>
-        <p className="mt-1">It can explain your circuit, find mistakes and suggest code. Everything else in WireLab works without it.</p>
-        <p className="mt-2">
-          To turn it on, set <code className="font-mono text-[12px]">AI_BASE_URL</code> and <code className="font-mono text-[12px]">AI_MODEL</code> in the <code className="font-mono text-[12px]">.env</code> file and restart. It works with any OpenAI-compatible provider, or a model on this computer through Ollama.
-        </p>
+        <p className="text-[14px] font-semibold text-slate-900">Connect an AI model</p>
+        <p className="mt-1">The assistant explains your circuit, finds mistakes and suggests code and wiring. Everything else in WireLab works without it.</p>
+        <p className="mt-2">Use your own key for OpenAI, Claude, Gemini, OpenRouter or Groq, or a free model on this computer through Ollama.</p>
+        <button type="button" onClick={onSettings} className={`${btnPrimary} mt-3 h-9`}>
+          Set up the assistant
+        </button>
       </div>
     );
   }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 items-center gap-1 border-b border-slate-200 py-1.5 pl-3 pr-1.5">
+        <select
+          value={ai.current?.key || ""}
+          onChange={(e) => chooseModel(e.target.value)}
+          disabled={busy || !ai.current}
+          className="h-8 min-w-0 flex-1 truncate rounded-lg border border-slate-200 bg-surface px-2 text-[12.5px] text-slate-800 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent disabled:opacity-60"
+          aria-label="AI model"
+          data-ai-choice
+        >
+          {ai.connections.map((c) => (
+            <optgroup key={c.id} label={c.name}>
+              {ai.models.filter((m) => m.connection === c.id).map((m) => (
+                <option key={m.key} value={m.key}>
+                  {m.model}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+        <button type="button" onClick={onSettings} className={iconBtn} aria-label="AI settings" title="AI settings">
+          <LabIcon name="sliders" />
+        </button>
+      </div>
       <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {!messages.length ? (
           <div>
@@ -222,6 +238,8 @@ export default function AssistantPanel({ question = null, projectId, selection, 
               <AssistantMessage
                 key={m.id}
                 m={m}
+                showModel={ai.models.length > 1}
+                onSettings={onSettings}
                 onReviewCode={(c) => onReviewCode(c, () => patchMsg(m.id, (x) => ({ applied: { ...x.applied, code: [...(x.applied?.code || []), c.file] } })))}
                 onApplyCircuit={() => {
                   const res = onApplyCircuit(m.circuit);
@@ -288,11 +306,16 @@ export default function AssistantPanel({ question = null, projectId, selection, 
   );
 }
 
-function AssistantMessage({ m, onReviewCode, onApplyCircuit }) {
+function AssistantMessage({ m, showModel, onSettings, onReviewCode, onApplyCircuit }) {
   if (m.error) {
     return (
       <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[13px] text-rose-900">
         {m.error}
+        {m.settings ? (
+          <button type="button" onClick={onSettings} className="mt-1.5 block font-semibold underline underline-offset-2">
+            Open AI settings
+          </button>
+        ) : null}
       </div>
     );
   }
@@ -367,6 +390,7 @@ function AssistantMessage({ m, onReviewCode, onApplyCircuit }) {
       ) : null}
 
       {m.notes?.length ? <p className="mt-1.5 text-[11.5px] text-amber-800">{m.notes.join(" ")}</p> : null}
+      {showModel && m.model ? <p className="mt-1.5 text-[11.5px] text-slate-500" data-answered-by>{m.model}</p> : null}
     </div>
   );
 }

@@ -46,7 +46,7 @@ const PATHS = {
   play: "M7 4l13 8-13 8z",
   chevronDown: "M6 9l6 6 6-6",
   bolt: "M13 2L4 14h7l-1 8 9-12h-7z",
-  sparkle: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6",
+  sparkle: "M10 4l1.8 5.2L17 11l-5.2 1.8L10 18l-1.8-5.2L3 11l5.2-1.8zM18.5 3v4M16.5 5h4M19 17v4M17 19h4",
   meter: "M7 3h10a1 1 0 011 1v16a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1zM9 6h6v4H9zM12 18a2.5 2.5 0 100-5 2.5 2.5 0 000 5z",
   sliders: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3 3 0 100-6 3 3 0 000 6z",
@@ -83,7 +83,7 @@ export function Spinner({ className = "h-4 w-4" }) {
 }
 
 /** A centred dialog. Esc and the backdrop close it unless `busy`. */
-export function Modal({ title, onClose, children, footer, wide = false, busy = false }) {
+export function Modal({ title, onClose, children, footer, size = "max-w-md", busy = false }) {
   const ref = useRef(null);
   useEffect(() => {
     const onKey = (e) => {
@@ -108,7 +108,7 @@ export function Modal({ title, onClose, children, footer, wide = false, busy = f
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`flex max-h-[90vh] w-full flex-col rounded-xl border border-slate-200 bg-surface shadow-xl ${wide ? "max-w-5xl" : "max-w-md"}`}
+        className={`flex max-h-[90vh] w-full flex-col rounded-xl border border-slate-200 bg-surface shadow-xl ${size}`}
       >
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
           <h2 className="text-[15px] font-semibold text-slate-900">{title}</h2>

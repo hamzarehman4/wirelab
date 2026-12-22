@@ -17,7 +17,7 @@
     "lint": "eslint .",
     "test": "node --no-warnings --test \"test/*.test.mjs\"",
     "test:compile": "node --test services/compile/test.mjs",
-    "test:browser": "node --test test/browser/lab.browser.mjs"
+    "test:browser": "node --test --test-force-exit test/browser/lab.browser.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "5.3.1",

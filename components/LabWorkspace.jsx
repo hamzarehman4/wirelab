@@ -27,6 +27,7 @@ import { SENSOR_CONTROLS } from "../lib/sensorControls";
 import { applyRun, withScreens } from "../lib/avr/link";
 import { cleanProjectName, emptyCircuit, sanitizeCircuit } from "../lib/schema";
 import { validateCircuit } from "../lib/validate";
+import AiSettings from "./AiSettings";
 import AssistantPanel from "./AssistantPanel";
 import CircuitCanvas from "./CircuitCanvas";
 import CodeEditor, { CodeDiffModal } from "./CodeEditor";
@@ -254,6 +255,7 @@ export default function LabWorkspace({ projectId }) {
   const [question, setQuestion] = useState(null); // asked from the search box: { text, n }
   const [winW, setWinW] = useState(() => (typeof window === "undefined" ? 1440 : window.innerWidth));
   const [helpOpen, setHelpOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [webgl] = useState(hasWebGL);
   const schematic = layout.view === "schematic";
   const view3d = !schematic && layout.view !== "2d" && webgl;
@@ -819,6 +821,7 @@ export default function LabWorkspace({ projectId }) {
       { id: "write", label: "Write a sketch from the circuit", icon: "file", keywords: "generate code from wiring", run: () => runRef.current.write() },
       { id: "sheet", label: "Build it for real", text: "Parts list and wiring table to print", icon: "print", keywords: "print", run: () => setSheetOpen(true) },
       { id: "versions", label: "Versions", icon: "history", keywords: "restore save history", run: () => setVersionsOpen(true) },
+      { id: "ai", label: "AI settings", text: "Providers, keys and models for the assistant", icon: "sliders", keywords: "assistant key openai claude gemini ollama groq openrouter model", run: () => setAiOpen(true) },
       { id: "help", label: "How to wire, and shortcuts", icon: "book", keywords: "keyboard keys", run: () => setHelpOpen(true) },
       { id: "light", label: "Light theme", icon: "sun", keywords: "appearance colour", run: () => setTheme("light") },
       { id: "dark", label: "Dark theme", icon: "sun", keywords: "appearance colour night", run: () => setTheme("dark") }
@@ -831,6 +834,8 @@ export default function LabWorkspace({ projectId }) {
     setQuestion({ text, n: Date.now() });
   }, []);
   const closeSearch = useCallback(() => setSearchOpen(false), []);
+  const openAi = useCallback(() => setAiOpen(true), []);
+  const closeAi = useCallback(() => setAiOpen(false), []);
 
   useEffect(() => {
     const onResize = () => setWinW(window.innerWidth);
@@ -1035,6 +1040,7 @@ export default function LabWorkspace({ projectId }) {
         onVersions={() => setVersionsOpen(true)}
         onSearch={() => setSearchOpen(true)}
         onBuildSheet={() => setSheetOpen(true)}
+        onAi={openAi}
         onHelp={() => setHelpOpen(true)}
         level={level}
         onLevel={setLevel}
@@ -1376,6 +1382,7 @@ export default function LabWorkspace({ projectId }) {
             <div className={`absolute inset-0 flex flex-col ${rightTab === "assistant" ? "" : "hidden"}`} data-pane="assistant">
               <AssistantPanel
                 question={question}
+                onSettings={openAi}
                 projectId={projectId}
                 selection={selection}
                 activeFile={activeFile}
@@ -1404,6 +1411,7 @@ export default function LabWorkspace({ projectId }) {
           }}
         />
       ) : null}
+      {aiOpen ? <AiSettings onClose={closeAi} /> : null}
       {helpOpen ? (
         <Modal title="How to use the bench" onClose={() => setHelpOpen(false)} footer={<button type="button" onClick={() => setHelpOpen(false)} className={`${btn} h-8`}>Close</button>}>
           <div className="-mx-3 -my-1" data-help-dialog>

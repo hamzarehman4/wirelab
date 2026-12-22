@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test, { after, before } from "node:test";
@@ -31,6 +32,20 @@ const dbUrl = new URL(process.env.DATABASE_URL);
 dbUrl.pathname = `/${DB_NAME}`;
 const shots = process.env.SCREENSHOT_DIR;
 
+/** An OpenAI-compatible provider on this computer with two models; it wants the right key. */
+const AI_KEY = "sk-browser-test-key-7788";
+const ai = http.createServer((req, res) => {
+  let body = "";
+  req.on("data", (d) => (body += d));
+  req.on("end", () => {
+    if (req.headers.authorization !== `Bearer ${AI_KEY}`) return res.writeHead(401).end(JSON.stringify({ error: { message: "bad key" } }));
+    if (req.url === "/v1/models") return res.end(JSON.stringify({ data: [{ id: "small-model" }, { id: "large-model" }, { id: "text-embedding" }] }));
+    const { model, messages } = JSON.parse(body);
+    const words = `Hello from ${model}. I see ${messages[0].content.includes('Project: "Assistant"') ? "your project" : "nothing"}.`.split(/(?= )/);
+    return res.end(`${words.map((content) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`).join("")}data: [DONE]\n\n`);
+  });
+});
+
 let server;
 let browser;
 let db;
@@ -44,7 +59,7 @@ before(async () => {
   db = new pg.Client({ connectionString: dbUrl.href });
   await db.connect();
   await migrate(db);
-  await db.query("TRUNCATE projects CASCADE");
+  await db.query("TRUNCATE projects, ai_connections CASCADE");
 
   const out = path.join(root, ".next", "standalone");
   cpSync(path.join(root, ".next", "static"), path.join(out, ".next", "static"), { recursive: true });
@@ -55,12 +70,16 @@ before(async () => {
     assert.ok(i < 100, "the app didn't start");
     await new Promise((r) => setTimeout(r, 200));
   }
+  await new Promise((r) => ai.listen(0, "127.0.0.1", r));
   browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" }), args: process.platform === "darwin" ? ["--use-angle=metal"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 }, { timeout: 60_000 });
 
 after(async () => {
-  await browser?.close();
+  // Now and then Chrome has quit but close() never hears of it.
+  await Promise.race([browser?.close(), new Promise((r) => setTimeout(r, 5000))]);
   server?.kill();
+  ai.close();
+  ai.closeAllConnections();
   await db?.end();
 });
 
@@ -176,16 +195,12 @@ test("the Lab in a browser", { timeout: 150_000 }, async (t) => {
       await shot(page, "guide");
       await page.context().close();
     },
-    "parts library opens; the assistant explains how to turn it on; a missing project says so": async () => {
+    "parts library opens; a missing project says so": async () => {
       const parts = await open("/parts"); // drawn on the server too: a mismatch would be a page error
       await parts.getByText("HC-SR04").first().waitFor();
       await shot(parts, "parts");
       await parts.context().close();
-      const p = await create({ board: "arduino-uno" });
-      const page = await open(`/projects/${p.id}`);
-      await page.getByRole("tab", { name: "Assistant" }).click();
-      await page.locator("[data-assistant-setup]").waitFor();
-      await page.goto(`${URL_}/projects/00000000-0000-4000-8000-000000000001`);
+      const page = await open("/projects/00000000-0000-4000-8000-000000000001");
       await page.getByText("This project doesn't exist or was deleted.").waitFor();
       await page.context().close();
     },
@@ -223,6 +238,53 @@ test("the Lab in a browser", { timeout: 150_000 }, async (t) => {
       assert.ok(wires.includes([`${sonar.id}.VCC`, `${uno.id}.5V`].sort().join(" ")), wires.join());
       await page.context().close();
     },
+    "AI settings: connect a provider, choose models, test, ask, switch, remove": async () => {
+      const p = await create({ name: "Assistant", board: "arduino-uno", starter: "blink" });
+      const page = await open(`/projects/${p.id}`);
+      const seen = [];
+      page.on("response", async (r) => r.url().includes("/api/ai") && seen.push(await r.text().catch(() => "")));
+      await page.getByRole("tab", { name: "Assistant" }).click();
+      await page.locator("[data-assistant-setup]").getByRole("button", { name: "Set up the assistant" }).click();
+      await page.locator('[data-ai-provider="custom"]').click();
+      await page.locator("[data-ai-url]").fill(`127.0.0.1:${ai.address().port}`);
+      await page.locator("[data-ai-key]").fill("sk-wrong-key-000000");
+      await page.locator("[data-ai-connect]").click();
+      await page.getByText(/refused the key/).waitFor();
+      await page.locator("[data-ai-key]").fill(AI_KEY);
+      await page.locator("[data-ai-connect]").click();
+      await page.locator('[data-ai-model="small-model"]').click();
+      await page.locator('[data-ai-model="large-model"]').click();
+      assert.equal(await page.locator("[data-ai-model]").count(), 2, "a model that can't chat isn't offered");
+      await page.locator("[data-ai-test]").click();
+      await page.locator('[data-ai-picked="large-model"] [data-test-result="ok"]').waitFor();
+      await shot(page, "ai-form");
+      await page.locator("[data-ai-save]").click();
+      await page.locator("[data-ai-connection]").getByText("Key ending in 7788").waitFor();
+      await shot(page, "ai-settings");
+      await page.getByRole("button", { name: "Close" }).click();
+
+      const ask = async (text) => {
+        await page.getByLabel("Message the assistant").fill(text);
+        await page.getByRole("button", { name: "Ask", exact: true }).click();
+      };
+      await ask("Hi");
+      await page.getByText("Hello from small-model. I see your project.").waitFor();
+      await page.locator("[data-ai-choice]").selectOption({ label: "large-model" });
+      await ask("And you?");
+      await page.getByText("Hello from large-model. I see your project.").waitFor();
+      await shot(page, "assistant");
+      await page.reload();
+      await page.waitForFunction(() => document.querySelector("[data-ai-choice]")?.value.endsWith("|large-model")); // still chosen
+
+      await page.goto(`${URL_}/`); // the same settings from the projects page
+      await page.locator("[data-ai-open]").click();
+      page.on("dialog", (d) => d.accept());
+      await page.getByRole("button", { name: "Remove 127.0.0.1" }).click();
+      await page.locator('[data-ai-provider="openai"]').waitFor();
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM ai_connections")).rows[0].n, 0);
+      assert.ok(seen.length > 3 && !seen.join().includes(AI_KEY), "the key never comes back to the browser");
+      await page.context().close();
+    },
     "the theme can be changed and is kept": async () => {
       const p = await create({ name: "Night", board: "arduino-uno", starter: "blink" });
       const page = await open(`/projects/${p.id}`);
@@ -241,6 +303,9 @@ test("the Lab in a browser", { timeout: 150_000 }, async (t) => {
       await page.locator('[data-run-button="run"]').waitFor();
       const box = await page.locator("[data-workspace-bar]").evaluate((b) => ({ need: b.scrollWidth, have: b.clientWidth }));
       assert.ok(box.need <= box.have, `needs ${box.need}px of ${box.have}px`);
+      await page.goto(`${URL_}/`);
+      const add = await page.getByRole("banner").getByRole("button", { name: "New project" }).boundingBox();
+      assert.ok(add.x + add.width <= 390, `the projects page's last button ends at ${add.x + add.width}px`);
       await page.context().close();
     },
     "the 3D bench draws": async () => {

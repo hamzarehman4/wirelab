@@ -495,7 +495,7 @@ export function CodeDiffModal({ fileName, original, modified, isNew, onApply, on
     <Modal
       title={`${isNew ? "New file" : "Changes to"} ${fileName}`}
       onClose={onClose}
-      wide
+      size="max-w-5xl"
       footer={
         <>
           <button type="button" onClick={onClose} className={`${btn} h-9`}>

@@ -1,8 +1,13 @@
 "use client";
 
+import { useCallback, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LabMark, LabWordmark } from "./LabMark";
+import { LabIcon } from "./labUi";
+
+const AiSettings = dynamic(() => import("./AiSettings"), { ssr: false });
 
 /**
  * Pieces shared by the Projects and Parts pages. Each page opens with a navy "board" band (the
@@ -23,12 +28,14 @@ export { focusDark, focusLight };
 /** The top bar on the board band: mark, Projects | Parts library, the page's own actions. */
 export function LabSubnav({ action }) {
   const pathname = usePathname();
+  const [aiOpen, setAiOpen] = useState(false);
+  const closeAi = useCallback(() => setAiOpen(false), []);
   const items = [
     { href: "/", label: "Projects" },
-    { href: "/parts", label: "Parts library" }
+    { href: "/parts", label: "Parts", rest: " library" }
   ];
   return (
-    <div className="relative z-10 flex items-center gap-4 border-b border-white/10 px-4 sm:px-8">
+    <div className="relative z-10 flex items-center gap-1.5 border-b border-white/10 px-3 sm:gap-4 sm:px-8">
       <Link href="/" className={`flex shrink-0 items-center gap-2.5 rounded-md py-3.5 sm:mr-4 ${focusDark}`} aria-label="WireLab home">
         <LabMark size={26} tone="dark" />
         <LabWordmark tone="dark" className="hidden text-[17px] stretch-wide sm:inline" />
@@ -41,15 +48,23 @@ export function LabSubnav({ action }) {
               key={it.href}
               href={it.href}
               aria-current={active ? "page" : undefined}
-              className={`relative flex items-center whitespace-nowrap px-3 text-[13.5px] transition-colors ${focusDark} ${active ? "font-semibold text-silk" : "text-silk-muted hover:text-silk"}`}
+              className={`relative flex items-center whitespace-nowrap px-2 text-[13.5px] sm:px-3 transition-colors ${focusDark} ${active ? "font-semibold text-silk" : "text-silk-muted hover:text-silk"}`}
             >
               {it.label}
-              {active ? <span className="absolute inset-x-3 -bottom-px h-[2px] rounded-full bg-trace" aria-hidden /> : null}
+              {it.rest ? <span className="hidden whitespace-pre sm:inline">{it.rest}</span> : null}
+              {active ? <span className="absolute inset-x-2 -bottom-px sm:inset-x-3 h-[2px] rounded-full bg-trace" aria-hidden /> : null}
             </Link>
           );
         })}
       </nav>
-      <div className="ml-auto flex items-center gap-2.5 py-2.5">{action}</div>
+      <div className="ml-auto flex items-center gap-1.5 py-2.5 sm:gap-2.5">
+        <button type="button" onClick={() => setAiOpen(true)} className={`${btnGhost} h-9 shrink-0 whitespace-nowrap !px-2.5 lg:!px-3.5`} aria-label="AI settings" title="AI settings: connect a model for the assistant" data-ai-open>
+          <LabIcon name="sparkle" className="h-4 w-4" />
+          <span className="hidden lg:inline">AI settings</span>
+        </button>
+        {action}
+      </div>
+      {aiOpen ? <AiSettings onClose={closeAi} /> : null}
     </div>
   );
 }

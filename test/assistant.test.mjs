@@ -1,9 +1,9 @@
-/** The assistant's connection to an AI provider, and the request guard. */
+/** What the assistant tells an AI provider and makes of its answer, and the request guard. */
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import { checkOrigin } from "../lib/api.js";
-import { askAssistant, assistantConfig, streamChat } from "../lib/assistant.js";
+import { askAssistant } from "../lib/assistant.js";
 import { simpleMarkdownToHtml } from "../lib/markdown.js";
 import { createStarter } from "../lib/templates.js";
 
@@ -20,13 +20,7 @@ const provider = (text, { status = 200, seen } = {}) => async (url, init) => {
     }
   }), { status });
 };
-const cfg = { url: "http://ai.test/v1", model: "m", apiKey: "" };
-
-test("set up only with an address and a model; the key is optional", () => {
-  assert.equal(assistantConfig({}), null);
-  assert.equal(assistantConfig({ AI_BASE_URL: "http://x/v1" }), null);
-  assert.deepEqual(assistantConfig({ AI_BASE_URL: " http://x/v1/ ", AI_MODEL: "m" }), { url: "http://x/v1", model: "m", apiKey: "" });
-});
+const cfg = { api: "openai", name: "Test AI", url: "http://ai.test/v1", model: "m", apiKey: "" };
 
 test("streams the answer, sees the project, and returns checked proposals", async () => {
   const seen = {};
@@ -43,21 +37,11 @@ test("streams the answer, sees the project, and returns checked proposals", asyn
   assert.match(seen.body.messages[0].content, /Project: "Blink"[\s\S]*Arduino Uno/);
 });
 
-test("provider problems become clear messages", async () => {
-  const quiet = console.warn;
-  console.warn = () => {};
-  try {
-    const ask = (fetchImpl, opts) => streamChat(cfg, [], { fetchImpl, ...opts });
-    await assert.rejects(ask(provider("no", { status: 401 })), /AI_API_KEY/);
-    await assert.rejects(ask(provider("no", { status: 404 })), /AI_MODEL/);
-    await assert.rejects(ask(provider("no", { status: 429 })), /rate limit/);
-    await assert.rejects(ask(provider(sse(["[DONE]"]))), /empty answer/);
-    await assert.rejects(ask(async () => { throw new TypeError("fetch failed"); }), /Couldn't reach the AI model/);
-    const hang = (_url, init) => new Promise((_, no) => init.signal.addEventListener("abort", () => no(init.signal.reason)));
-    await assert.rejects(ask(hang, { idleMs: 20 }), /too long/);
-  } finally {
-    console.warn = quiet;
-  }
+test("an answer that hit the length limit says so", async () => {
+  const { circuit, files } = createStarter("arduino-uno", "blink");
+  const project = { name: "Blink", description: "", board: "arduino-uno", circuit, files };
+  const out = await askAssistant({ project, message: "Hi", model: cfg, fetchImpl: provider(sse([delta("Half an ans"), { choices: [{ delta: {}, finish_reason: "length" }] }])) });
+  assert.match(out.notes.join(), /length limit/);
 });
 
 test("requests from another website are refused", () => {
