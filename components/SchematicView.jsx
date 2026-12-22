@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { SCH, layoutSchematic } from "../lib/schematic";
+import { SCH, VALUE_Y, layoutSchematic, titleY } from "../lib/schematic";
 
 const INK = "rgb(var(--slate-800))";
 const SOFT = "rgb(var(--slate-500))";
@@ -154,10 +154,10 @@ const SchematicView = forwardRef(function SchematicView({ circuit, netlist, sele
                       <g transform="translate(28 0)">
                         <Symbol kind={it.symbol} flip={it.flip} />
                       </g>
-                      <text x={it.symbol === "led" || it.symbol === "ldr" ? 40 : 52} y={it.symbol === "led" || it.symbol === "ldr" ? -24 : -16} fontSize="10.5" fontWeight="600" textAnchor="middle" fill={on ? PICK : INK} stroke="none">
+                      <text x={it.symbol === "led" || it.symbol === "ldr" ? 40 : 52} y={titleY(it.symbol)} fontSize="10.5" fontWeight="600" textAnchor="middle" fill={on ? PICK : INK} stroke="none">
                         {it.title}
                       </text>
-                      <text x="52" y="22" fontSize="10" textAnchor="middle" fill={SOFT} stroke="none">
+                      <text x="52" y={VALUE_Y} fontSize="10" textAnchor="middle" fill={SOFT} stroke="none">
                         {it.value}
                       </text>
                     </g>
@@ -195,7 +195,7 @@ const SchematicView = forwardRef(function SchematicView({ circuit, netlist, sele
                 {m.title}
                 <tspan fontWeight="400" fill={SOFT}>
                   {"  "}
-                  {m.name.length > 16 ? `${m.name.slice(0, 15)}…` : m.name}
+                  {m.label}
                 </tspan>
               </text>
               {m.pins.map((p) => (

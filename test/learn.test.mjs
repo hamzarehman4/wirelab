@@ -201,6 +201,27 @@ test("schematic: chains from board pins to GND / 5 V, branches, modules with net
   assert.equal(empty.rows.length + empty.modules.length, 0);
 });
 
+test("schematic: labels stay clear of each other in every guided project and example", async () => {
+  const { SCH, VALUE_Y, layoutSchematic, textWidth, titleY } = await import("../lib/schematic.js");
+  const { GUIDED } = await import("../lib/learn/index.js");
+  const { STARTERS, createStarter } = await import("../lib/templates.js");
+  const circuits = [...GUIDED.map((g) => [g.id, g.solution("arduino-uno")]), ...STARTERS.map((s) => [s.id, createStarter("arduino-uno", s.id).circuit])];
+  for (const [id, c] of circuits) {
+    const s = layoutSchematic(c, buildNetlist(c));
+    for (const [i, r] of s.rows.entries()) {
+      const top = Math.min(...r.items.filter((it) => it.kind === "part").map((it) => titleY(it.symbol)));
+      if (i) assert.ok(r.y + top - 8 > s.rows[i - 1].y + VALUE_Y + 3, `${id}: the names in row ${i + 1} clear the values above`);
+      if (r.start.pin) assert.equal(r.y, s.board.pins.find((p) => p.id === r.start.pin).y, `${id}: ${r.start.pin} lines up with its row`);
+      if (r.start.branch != null) assert.ok(s.rows[r.start.branch].y < r.y, `${id}: a branch hangs below its pin`);
+    }
+    if (s.board) assert.ok(s.board.y + s.board.h > Math.max(...s.board.pins.map((p) => p.y)), `${id}: the board holds its pins`);
+    for (const m of s.modules) {
+      assert.ok(textWidth(m.title) + textWidth(m.label) + 16 <= m.w, `${id}: ${m.title} ${m.label} fits its box`);
+      assert.ok(m.w <= SCH.modMaxW && m.x + m.w < s.width);
+    }
+  }
+});
+
 test("build sheet: shopping list, holes, jumpers, libraries and safety notes", async () => {
   const { buildSheet } = await import("../lib/buildSheet.js");
   const { getGuided, guidedCode } = await import("../lib/learn/index.js");

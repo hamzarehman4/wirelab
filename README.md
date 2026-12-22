@@ -91,7 +91,7 @@ No account, no cloud. Your projects live in your own Postgres database, and once
   </tr>
   <tr>
     <td width="50%" align="center"><img src="docs/images/guided.png" alt="The Traffic light guided project: three steps ticked off, and the fourth watching each LED light up on the 3D bench"><br><sub><b>Guided projects</b>: every step is checked as you build</sub></td>
-    <td width="50%" align="center"><img src="docs/images/schematic.png" alt="A schematic with a resistor, an LED and a potentiometer, drawn automatically from the wiring"><br><sub><b>Schematic</b>: drawn automatically from your wiring</sub></td>
+    <td width="50%" align="center"><img src="docs/images/schematic.png" alt="The traffic light as a schematic: three pins, each with a resistor and an LED to ground, drawn automatically from the wiring"><br><sub><b>Schematic</b>: drawn automatically from your wiring</sub></td>
   </tr>
   <tr>
     <td width="50%" align="center"><img src="docs/images/assistant.png" alt="The assistant answering why the LED needs a resistor, next to a bench where WireLab has marked an LED wired without one"><br><sub><b>AI assistant</b>: ask about the circuit in front of you, here with a small local model</sub></td>
