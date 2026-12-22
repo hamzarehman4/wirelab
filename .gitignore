@@ -1,0 +1,14 @@
+node_modules/
+.next/
+public/monaco/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+
+# OpenMemory - IDE/Assistant specific rules
+.cursor/rules/openmemory.mdc
+
+# OpenMemory notes file
+openmemory.md

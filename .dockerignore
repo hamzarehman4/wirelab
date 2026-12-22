@@ -1,0 +1,9 @@
+.git
+.next
+node_modules
+public/monaco
+.env
+.env.*
+test
+services
+docs

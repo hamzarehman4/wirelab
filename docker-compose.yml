@@ -1,0 +1,55 @@
+# Everything runs on this computer, and every port is only open to this computer (127.0.0.1).
+#   docker compose up -d          the whole Lab → http://localhost:3000
+#   npm run services              just Postgres and the compiler, for `npm run dev`
+name: electronic-lab
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lab}
+      POSTGRES_DB: lab
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab -d lab -h 127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  compile:
+    build: ./services/compile
+    # The image installs the x86-64 build of arduino-cli; Docker emulates it on ARM computers.
+    platform: linux/amd64
+    environment:
+      COMPILE_TOKEN: ${COMPILE_TOKEN:-local}
+    ports:
+      - "127.0.0.1:${COMPILE_PORT:-10000}:10000"
+    restart: unless-stopped
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://lab:${POSTGRES_PASSWORD:-lab}@db:5432/lab
+      COMPILE_URL: http://compile:10000
+      COMPILE_TOKEN: ${COMPILE_TOKEN:-local}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      compile:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  db:

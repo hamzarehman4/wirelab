@@ -1,0 +1,12 @@
+{
+  "name": "wirelab-compile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Compile service for the WireLab (arduino-cli in a container).",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test.mjs"
+  }
+}
