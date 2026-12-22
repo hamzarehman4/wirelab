@@ -214,7 +214,7 @@ All settings are in `.env`, and [.env.example](.env.example) explains each one. 
 To turn on the AI assistant, set `AI_BASE_URL`, `AI_MODEL` and, if your provider needs one, `AI_API_KEY`. With Ollama on the same computer, `AI_BASE_URL` is `http://127.0.0.1:11434/v1`, or `http://host.docker.internal:11434/v1` when the app runs in Docker.
 
 > [!WARNING]
-> **There is no sign-in.** Every port is open to this computer only. Don't put WireLab on a public address as it is: anyone who can reach it can read and change every project.
+> **There is no sign-in.** Every port is open to this computer only. Don't put WireLab on a public address as it is: anyone who can reach it can read and change every project. Requests addressed to any name other than `localhost` or `127.0.0.1` are refused; add trusted names to `ALLOWED_HOSTS`.
 
 ## 💾 Your data
 

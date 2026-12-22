@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Build Arduino circuits on a 3D breadboard, write the code, and run it on screen.",
+  "description": "Build circuits for development boards on a 3D breadboard, write the firmware, and run it on an emulated chip.",
   "engines": { "node": ">=22.9" },
   "scripts": {
     "services": "docker compose up -d --wait db compile",
