@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<h3 align="center">Build Arduino circuits on a 3D breadboard, write the code, and watch it run before you touch a real wire.</h3>
+<h3 align="center">Build circuits for development boards on a 3D breadboard, write the firmware, and watch it run before you touch a real wire.</h3>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-00b4da?style=flat-square" alt="MIT license"></a>
@@ -31,7 +31,13 @@
 
 ---
 
-WireLab is a circuit lab that runs on your own computer. Drop an Arduino and parts onto a breadboard, wire them up, and press **Start**: your sketch is compiled with the real Arduino toolchain and runs on an emulated ATmega328P in the browser, and the LEDs, displays, motors and sensors on the bench react to it. When it works, upload the same code to a real Uno or Nano over USB.
+WireLab is a lab for microcontrollers and development boards that runs on your own computer. Put a board and parts on a breadboard, wire them up, and press **Start**: your firmware is compiled with the real toolchain and runs on an emulated chip in the browser, and the LEDs, displays, motors and sensors on the bench react to it. When it works, upload the same code to the real board over USB.
+
+| Board | Chip | Status |
+|---|---|---|
+| Arduino Uno R3 | ATmega328P | ✅ Simulate and upload |
+| Arduino Nano | ATmega328P | ✅ Simulate and upload |
+| ESP32 DevKit V1 | ESP32 | 🚧 In progress: saved projects open, simulation is coming |
 
 No account, no cloud. Your projects live in your own Postgres database, and once it is set up nothing is fetched from the internet.
 
