@@ -93,11 +93,19 @@ No account, no cloud. Your projects live in your own Postgres database, and once
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/guided.png" alt="A guided project with step-by-step instructions next to the 3D bench"></td>
-    <td width="50%"><img src="docs/images/projects.png" alt="The projects page with saved projects and guided projects"></td>
+    <td width="50%"><img src="docs/images/projects.png" alt="The projects page: the Blink circuit drawn as a circuit board with its LED lit, one-click examples, saved projects and guided projects"></td>
   </tr>
   <tr>
     <td align="center"><sub><b>Guided projects</b>: every step is checked as you build</sub></td>
-    <td align="center"><sub><b>Projects</b>: your work, saved with version history</sub></td>
+    <td align="center"><sub><b>Projects</b>: start from an example, or pick up your own work</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/parts.png" alt="The parts library: categories with counts and 3D pictures of each part"></td>
+    <td width="50%"><img src="docs/images/parts-sheet.png" alt="A part's details: whether it runs with your sketch, its supply, notes and pins"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Parts library</b>: 71 parts, and which ones run with your sketch</sub></td>
+    <td align="center"><sub><b>Part details</b>: supply, notes and every pin</sub></td>
   </tr>
 </table>
 
