@@ -159,7 +159,7 @@ function download(name, content) {
  *   markers?: Array<{ file: string; line: number; column: number | null; message: string; severity: "error" | "warning" }>  — compiler messages;
  * }} props
  */
-export default function CodeEditor({ projectId, files, activeFile, onActiveFileChange, onChange, onFilesChange, externalVersion, onNotice, reveal, markers = null }) {
+export default function CodeEditor({ projectId, files, activeFile, onActiveFileChange, onChange, onFilesChange, externalVersion, onNotice, reveal, markers = null, onAsk = null }) {
   const hostRef = useRef(null);
   const editorRef = useRef(null);
   const monacoRef = useRef(null);
@@ -169,6 +169,8 @@ export default function CodeEditor({ projectId, files, activeFile, onActiveFileC
   filesRef.current = files;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onAskRef = useRef(onAsk);
+  onAskRef.current = onAsk;
   const [state, setState] = useState("loading"); // loading | ready | fallback
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
@@ -221,6 +223,19 @@ export default function CodeEditor({ projectId, files, activeFile, onActiveFileC
           renderLineHighlight: "line",
           fixedOverflowWidgets: true,
           wordWrap: "off"
+        });
+        // Right-click on the code (or F1): the lines that are selected, or the one the cursor is on.
+        editorRef.current.addAction({
+          id: "ask-assistant",
+          label: "Ask the assistant to explain this",
+          contextMenuGroupId: "0_assistant",
+          run: (ed) => {
+            const sel = ed.getSelection();
+            const file = [...modelsRef.current].find(([, m]) => m === ed.getModel())?.[0];
+            if (!sel || !file) return;
+            const to = sel.endColumn === 1 && sel.endLineNumber > sel.startLineNumber ? sel.endLineNumber - 1 : sel.endLineNumber;
+            onAskRef.current?.({ file, from: sel.startLineNumber, to });
+          }
         });
         setState("ready");
       })

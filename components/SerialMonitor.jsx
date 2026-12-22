@@ -5,8 +5,8 @@ import { LabIcon, btn, btnPrimary, input } from "./labUi";
 
 /**
  * Serial Monitor over Web Serial (Chrome / Edge on desktop). Talks to a board plugged into this
- * computer; nothing goes through our servers. The last lines are shared with the AI assistant only
- * when the user ticks "Include Serial Monitor output".
+ * computer; nothing goes through our servers. What a real board prints is shared with the AI
+ * assistant only when the user ticks the box for it there (the virtual board's output always is).
  *
  * While a sketch runs on the virtual board (`virtual.active`), it shows that board's output instead
  * and sends typed text to it.
@@ -30,7 +30,7 @@ const MAX_LINES = 2000;
  *   virtual?: { active: boolean; baud: number | null; boardName: string; subscribe: (fn: (text: string) => void) => () => void; send: (text: string) => void } | null;
  * }} props
  */
-export default function SerialMonitor({ defaultBaud, bufferRef, visible, onNotice, virtual = null, controlRef = null, onLines = null }) {
+export default function SerialMonitor({ defaultBaud, bufferRef, visible, onNotice, virtual = null, controlRef = null, onLines = null, onSource = null }) {
   const supported = typeof navigator !== "undefined" && "serial" in navigator;
   const [baud, setBaud] = useState(defaultBaud || 115200);
   const [ending, setEnding] = useState("lf");
@@ -54,7 +54,10 @@ export default function SerialMonitor({ defaultBaud, bufferRef, visible, onNotic
   const push = useCallback(
     (items) => {
       const incoming = items.filter((l) => l.dir === "in").map((l) => l.text);
-      if (incoming.length) onLines?.(incoming);
+      if (incoming.length) {
+        onLines?.(incoming);
+        onSource?.(portRef.current ? "usb" : "virtual");
+      }
       setLines((prev) => {
         const next = prev.concat(items);
         const trimmed = next.length > MAX_LINES ? next.slice(next.length - MAX_LINES) : next;
@@ -62,7 +65,7 @@ export default function SerialMonitor({ defaultBaud, bufferRef, visible, onNotic
         return trimmed;
       });
     },
-    [bufferRef, onLines]
+    [bufferRef, onLines, onSource]
   );
 
   const close = useCallback(async () => {
@@ -292,6 +295,7 @@ export default function SerialMonitor({ defaultBaud, bufferRef, visible, onNotic
           onClick={() => {
             setLines([]);
             bufferRef.current = [];
+            onSource?.(null);
           }}
           className="ml-auto text-[12px] text-slate-500 hover:text-slate-900"
         >

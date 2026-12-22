@@ -41,7 +41,15 @@ const ai = http.createServer((req, res) => {
     if (req.headers.authorization !== `Bearer ${AI_KEY}`) return res.writeHead(401).end(JSON.stringify({ error: { message: "bad key" } }));
     if (req.url === "/v1/models") return res.end(JSON.stringify({ data: [{ id: "small-model" }, { id: "large-model" }, { id: "text-embedding" }] }));
     const { model, messages } = JSON.parse(body);
-    const words = `Hello from ${model}. I see ${messages[0].content.includes('Project: "Assistant"') ? "your project" : "nothing"}.`.split(/(?= )/);
+    const sees = messages[0].content;
+    const asked = messages.at(-1).content;
+    const sketch = (pin) => `\`\`\`cpp file=sketch.ino\nvoid setup() {\n  pinMode(${pin}, OUTPUT);\n}\nvoid loop() {\n  digitalWrite(${pin}, HIGH);\n}\n\`\`\``;
+    const answer = /correct your suggestion/.test(asked)
+      ? `Sorry, the LED is on pin 8.\n${sketch(8)}`
+      : /doesn't compile/.test(asked)
+        ? `1. ${/didn't compile[\s\S]*sketch\.ino:3 error/.test(sees) ? "I see the error" : "I see no error"}.\n2. Look at \`led1\`.\n\n${sketch(7)}`
+        : `Hello from ${model}. I see ${sees.includes('Project: "Assistant"') ? "your project" : "nothing"}.`;
+    const words = answer.split(/(?= )/);
     return res.end(`${words.map((content) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`).join("")}data: [DONE]\n\n`);
   });
 });
@@ -104,6 +112,37 @@ const api = async (p, init) => (await fetch(`${URL_}/api${p}`, init && { method:
 const create = async (body) => (await api("/projects", { body })).project;
 const shot = (page, name) => shots && (mkdirSync(shots, { recursive: true }), page.screenshot({ path: path.join(shots, `${name}.png`) }));
 const saved = (page) => page.getByText("Saved", { exact: true }).waitFor();
+
+/** Help with a compile error: the suggestion is checked, sent back, corrected, reviewed and applied. Needs a model set up. */
+async function assistantHelps() {
+  const p = await create({ name: "Help", board: "arduino-uno", starter: "blink" });
+  await api(`/projects/${p.id}`, { method: "PATCH", body: { revision: p.revision, files: [{ name: "sketch.ino", content: "void setup() {\n  pinMode(8, OUTPUT)\n}\nvoid loop() {}\n" }] } });
+  const page = await open(`/projects/${p.id}`);
+  await page.locator('[data-run-button="run"]').click();
+  const errors = page.getByRole("region", { name: "Compile errors" });
+  await errors.locator("[data-ask-assistant]").click();
+  const chat = page.locator("[data-chat]");
+  await chat.locator("ol li").getByText("I see the error.").waitFor();
+  await chat.locator('[data-check="problems"]').getByText(/D7, but nothing is wired to it/).waitFor();
+  await chat.getByText("It compiles").waitFor();
+  await shot(page, "assistant-check");
+  await chat.getByRole("button", { name: "Ask it to correct this" }).click();
+  await chat.locator('[data-check="ok"]').getByText("It compiles").waitFor();
+  await chat.locator('[data-proposal="sketch.ino"]').last().getByRole("button").click();
+  await page.getByRole("button", { name: "Apply changes" }).click();
+  await errors.waitFor({ state: "detached" });
+  await chat.getByRole("button", { name: "Applied. Review again" }).waitFor();
+  await saved(page);
+  assert.match((await api(`/projects/${p.id}`)).project.files[0].content, /digitalWrite\(8, HIGH\)/);
+
+  await chat.locator('[data-ref="led1"]').click(); // a part named in an answer
+  await page.getByRole("tab", { name: "Inspector" }).click();
+  await page.locator("[data-inspector-name]").getByText("LED (red)").waitFor();
+  await page.reload();
+  await page.getByRole("tab", { name: "Assistant" }).click();
+  await chat.getByText("Sorry, the LED is on pin 8.").waitFor(); // the conversation is still there
+  await page.context().close();
+}
 
 test("the Lab in a browser", { timeout: 150_000 }, async (t) => {
   // First, alone: the page a new user sees.
@@ -238,7 +277,7 @@ test("the Lab in a browser", { timeout: 150_000 }, async (t) => {
       assert.ok(wires.includes([`${sonar.id}.VCC`, `${uno.id}.5V`].sort().join(" ")), wires.join());
       await page.context().close();
     },
-    "AI settings: connect a provider, choose models, test, ask, switch, remove": async () => {
+    "AI settings and assistant: connect, choose models, ask, switch, get help with an error, remove": async () => {
       const p = await create({ name: "Assistant", board: "arduino-uno", starter: "blink" });
       const page = await open(`/projects/${p.id}`);
       const seen = [];
@@ -275,6 +314,8 @@ test("the Lab in a browser", { timeout: 150_000 }, async (t) => {
       await shot(page, "assistant");
       await page.reload();
       await page.waitForFunction(() => document.querySelector("[data-ai-choice]")?.value.endsWith("|large-model")); // still chosen
+
+      await assistantHelps();
 
       await page.goto(`${URL_}/`); // the same settings from the projects page
       await page.locator("[data-ai-open]").click();

@@ -124,7 +124,7 @@ export function Modal({ title, onClose, children, footer, size = "max-w-md", bus
 }
 
 /** Bottom toast with an optional action (e.g. Undo). */
-export function LabToast({ toast, onDismiss }) {
+export function LabToast({ toast, onDismiss, style = undefined }) {
   useEffect(() => {
     if (!toast) return undefined;
     const t = setTimeout(onDismiss, toast.action ? 7000 : 4500);
@@ -134,7 +134,7 @@ export function LabToast({ toast, onDismiss }) {
   const tone =
     toast.variant === "error" ? "border-rose-200 bg-rose-50 text-rose-950" : toast.variant === "warning" ? "border-amber-200 bg-amber-50 text-amber-950" : "border-slate-200 bg-surface text-slate-800";
   return (
-    <div role="status" aria-live="polite" className={`fixed bottom-5 right-5 z-[80] flex max-w-[min(92vw,26rem)] items-center gap-3 rounded-xl border px-4 py-2.5 shadow-lg ${tone}`}>
+    <div role="status" aria-live="polite" style={style} className={`fixed bottom-5 right-5 z-[80] flex max-w-[min(92vw,26rem)] items-center gap-3 rounded-xl border px-4 py-2.5 shadow-lg ${tone}`}>
       <p className="text-[13px] leading-snug">{toast.message}</p>
       {toast.action ? (
         <button

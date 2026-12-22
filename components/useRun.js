@@ -22,7 +22,7 @@ import { chipInputs, runPins } from "../lib/avr/link";
 import { labFetch } from "./labApi";
 
 const IDLE = { status: "idle" };
-const sourceOnly = (files) => files.filter((f) => /\.(ino|h|hpp|c|cpp)$/i.test(f.name)).map((f) => ({ name: f.name, content: f.content }));
+export const sourceOnly = (files) => files.filter((f) => /\.(ino|h|hpp|c|cpp)$/i.test(f.name)).map((f) => ({ name: f.name, content: f.content }));
 
 /**
  * @param {{ projectId: string; board: string; boardInst: string | null; boardName: string; getFiles: () => Array<{ name: string; content: string }>; notice: (m: string, v?: string) => void; onFailed?: (errors: any[]) => void }} opts
@@ -156,7 +156,7 @@ export function useRun({ projectId, board, boardInst, boardName, getFiles, notic
       if (seq !== seqRef.current) return null;
       const b = e?.body || {};
       if (Array.isArray(b.errors) && b.errors.length) {
-        setRun({ status: "failed", errors: b.errors, warnings: b.warnings || [], log: b.log || "" });
+        setRun({ status: "failed", errors: b.errors, warnings: b.warnings || [], log: b.log || "", sources: JSON.stringify(files) });
         setMarkers([...b.errors, ...(b.warnings || [])]);
         onFailed?.(b.errors);
         return null;

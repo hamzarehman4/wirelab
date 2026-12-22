@@ -19,6 +19,8 @@ import {
   updateComponent,
   updateWire
 } from "../lib/ops";
+import { readRef } from "../lib/answerRefs";
+import { askAboutCode } from "../lib/assistantAsk";
 import { checkPatch } from "../lib/assistantParse";
 import { applyEdits, checkCodeLink, pinStatesFromCode } from "../lib/codeLink";
 import { generateSketch } from "../lib/codegen";
@@ -36,8 +38,8 @@ import { useLevel } from "./useLevel";
 import { partName } from "../lib/names";
 import SerialMonitor from "./SerialMonitor";
 import SerialPlotter from "./SerialPlotter";
-import SimPanel, { CompileProblems, Control as PartControl } from "./SimPanel";
-import { useRun } from "./useRun";
+import SimPanel, { CompileProblems, Control as PartControl, liveText } from "./SimPanel";
+import { sourceOnly, useRun } from "./useRun";
 import { useUpload } from "./useUpload";
 import { setTheme } from "./useTheme";
 import { ConceptCard, GuideTab } from "./GuidePanel";
@@ -275,6 +277,7 @@ export default function LabWorkspace({ projectId }) {
 
   const canvasRef = useRef(null);
   const serialBufferRef = useRef([]);
+  const [serialSource, setSerialSource] = useState(null); // whose lines those are: "virtual", "usb" or none
   // Serial lines fan out to the plotter (and anything else that wants them).
   const serialFeed = useMemo(() => {
     const subs = new Set();
@@ -673,6 +676,7 @@ export default function LabWorkspace({ projectId }) {
     record(diff.label || `Assistant code for ${diff.file}`, { file: { name: diff.file, content: existing ? existing.content : null } }, { file: { name: diff.file, content: diff.modified } });
     applySnap({ file: { name: diff.file, content: diff.modified } });
     diff.onApplied?.();
+    runApi.dismiss(); // the compiler's complaints were about the old code
     setDiff(null);
     setLayout((l) => ({ ...l, dock: true, dockTab: "code" }));
     notice(`Updated ${diff.file}. Use Undo in the toolbar to take it back.`);
@@ -829,10 +833,42 @@ export default function LabWorkspace({ projectId }) {
   }, [running, sim.on, runBusy, webgl]);
   const runRef = useRef({});
   runRef.current = { start: startMain, stop: stopSim, checks: openChecks, write: writeFromCircuit, toggle: () => (runBusy || sim.on ? stopSim() : canRun || live.current.circuit.components.length ? startMain() : undefined) };
-  const askFromSearch = useCallback((text) => {
-    setLayout((l) => ({ ...l, rightOpen: true, rightTab: "assistant" }));
+  /* ── the assistant ── */
+  const askAssistant = useCallback((text) => {
+    setLayout((l) => ({ ...l, rightOpen: true, rightTab: "assistant", ...(window.innerWidth < NARROW ? { library: false } : {}) }));
     setQuestion({ text, n: Date.now() });
   }, []);
+  const askCode = useCallback((at) => askAssistant(askAboutCode(at).text), [askAssistant]);
+  // A failed compile is about the code as it was: once that changes, it's old news.
+  const failedSources = runApi.run.status === "failed" ? runApi.run.sources : null;
+  const compileFailed = useMemo(() => failedSources !== null && failedSources === JSON.stringify(sourceOnly(files)), [failedSources, files]);
+  const fileNames = useMemo(() => files.map((f) => f.name), [files]);
+  const allIssues = useMemo(() => [...issues, ...codeLink.issues, ...(dc?.issues || [])], [issues, codeLink.issues, dc?.issues]);
+  /** What the assistant can't read from the saved project: the last compile, and the bench while it is powered. */
+  const nowRef = useRef(null);
+  nowRef.current = () => ({
+    level,
+    compile: runApi.run.status === "failed" ? runApi.run.errors.slice(0, 12).map(({ file, line, message, severity }) => ({ file, line, message, severity })) : [],
+    compileOld: runApi.run.status === "failed" && !compileFailed,
+    running,
+    seconds: Math.round((runApi.run.timeMs || 0) / 1000),
+    readings: dc ? circuit.components.map((c) => ({ id: c.id, text: liveText(c, dc.parts[c.id], sim.parts[c.id]) })).filter((r) => r.text) : [],
+    problems: (dc?.issues || []).map((i) => `${i.title}. ${i.detail}`)
+  });
+  const getNow = useCallback(() => nowRef.current(), []);
+  const getProject = useCallback(() => ({ circuit: live.current.circuit, files: live.current.files, board: live.current.board }), []);
+  /** A part, pin or line named in an answer. */
+  const showRefRef = useRef(null);
+  showRefRef.current = (ref) => {
+    const at = readRef(ref);
+    if (window.innerWidth < NARROW) setLayout((l) => ({ ...l, rightOpen: false })); // it covers the bench on a phone
+    if (at.file) return showInCode(at);
+    if (!live.current.circuit.components.some((c) => c.id === at.part)) return undefined;
+    setSelection({ parts: [at.part], wire: null });
+    setHighlight(at.pin ? [at.pin] : null);
+    return undefined;
+  };
+  const showRef = useCallback((ref) => showRefRef.current(ref), []);
   const closeSearch = useCallback(() => setSearchOpen(false), []);
   const openAi = useCallback(() => setAiOpen(true), []);
   const closeAi = useCallback(() => setAiOpen(false), []);
@@ -1250,9 +1286,10 @@ export default function LabWorkspace({ projectId }) {
                   onNotice={notice}
                   reveal={reveal}
                   markers={runApi.markers}
+                  onAsk={askCode}
                 />
               </div>
-              {runApi.run.status === "failed" ? <CompileProblems run={runApi.run} onShow={showInCode} onClose={runApi.dismiss} /> : null}
+              {runApi.run.status === "failed" ? <CompileProblems run={runApi.run} onShow={showInCode} onClose={runApi.dismiss} onAsk={askAssistant} /> : null}
             </div>
             <div className={`absolute inset-0 ${layout.dockTab === "serial" ? "" : "invisible"}`}>
               <SerialMonitor
@@ -1263,6 +1300,7 @@ export default function LabWorkspace({ projectId }) {
                 virtual={{ active: running, baud: runApi.run.baud ?? null, boardName: boardProfile?.name || "board", subscribe: runApi.serial.subscribe, send: runApi.serial.send }}
                 controlRef={monitorRef}
                 onLines={serialFeed.emit}
+                onSource={setSerialSource}
               />
             </div>
             <div className={`absolute inset-0 ${layout.dockTab === "plot" ? "" : "invisible"}`}>
@@ -1340,6 +1378,7 @@ export default function LabWorkspace({ projectId }) {
                 onRotate={rotate}
                 onDescription={setDescription}
                 onBuildSheet={() => setSheetOpen(true)}
+                onAsk={askAssistant}
               />
             </div>
             <div className={`absolute inset-0 overflow-y-auto ${rightTab === "run" ? "" : "hidden"}`} data-pane="run">
@@ -1367,6 +1406,7 @@ export default function LabWorkspace({ projectId }) {
                 }}
                 onFocusIssue={onFocusIssue}
                 onConcept={setConcept}
+                onAsk={askAssistant}
               />
               <section data-wiring-checks>
                 <h3 className="px-3 pt-3 text-[12px] font-semibold text-slate-600">Wiring checks</h3>
@@ -1375,6 +1415,7 @@ export default function LabWorkspace({ projectId }) {
                   onFocusIssue={onFocusIssue}
                   hasParts={circuit.components.length > 0}
                   onConcept={setConcept}
+                  onAsk={askAssistant}
                   code={sim.on ? null : { issues: codeLink.issues, hasBoard: Boolean(codeLink.boardInst), boardName: boardProfile?.name, onShow: showInCode, onFix: fixCode, onWrite: writeFromCircuit }}
                 />
               </section>
@@ -1386,8 +1427,19 @@ export default function LabWorkspace({ projectId }) {
                 projectId={projectId}
                 selection={selection}
                 activeFile={activeFile}
+                circuit={circuit}
+                fileNames={fileNames}
+                issues={allIssues}
+                run={{ failed: compileFailed, running }}
+                serial={serialSource}
+                guided={Boolean(guided)}
+                hasCode={codeLink.usage.size > 0}
+                canCompile={canRun}
                 serialBufferRef={serialBufferRef}
+                getNow={getNow}
+                getProject={getProject}
                 flushSave={saveNow}
+                onShowRef={showRef}
                 onApplyCircuit={applyAssistantCircuit}
                 onReviewCode={reviewCode}
               />
@@ -1396,7 +1448,7 @@ export default function LabWorkspace({ projectId }) {
         </aside>
       </div>
 
-      {searchOpen ? <CommandPalette actions={actions} onAdd={addPart} onAsk={askFromSearch} onClose={closeSearch} thumbs={thumbs} /> : null}
+      {searchOpen ? <CommandPalette actions={actions} onAdd={addPart} onAsk={askAssistant} onClose={closeSearch} thumbs={thumbs} /> : null}
 
       {versionsOpen ? (
         <VersionsDialog
@@ -1449,7 +1501,8 @@ export default function LabWorkspace({ projectId }) {
           </div>
         </Modal>
       ) : null}
-      <LabToast toast={toast} onDismiss={() => setToast(null)} />
+      {/* Over the bench, clear of the panels: the assistant's Ask button is in the corner. */}
+      <LabToast toast={toast} onDismiss={() => setToast(null)} style={narrow ? (rightOpen ? { bottom: "auto", top: 64 } : undefined) : { right: insets.right, bottom: insets.bottom }} />
     </div>
   );
 }

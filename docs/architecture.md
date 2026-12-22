@@ -37,7 +37,9 @@ Most of `lib/` is plain JavaScript that runs in both the browser and the server.
 | `components/LabWorkspace.jsx` | The project screen: the bench fills the window, the panels float on it; `insets` tells the views what is covered |
 | `components/CommandPalette.jsx`, `lib/search.js` | The Ctrl / ⌘ K search |
 | `lib/suggestPins.js` | The pins lit up while a wire is drawn |
-| `lib/assistant.js`, `lib/ai/` | What the AI model is told; the providers, their saved keys, and how each is spoken to |
+| `lib/assistant.js`, `lib/assistantParse.js` | What the AI model is told about the project, and how its suggestions are read |
+| `lib/assistantCheck.js` | What a suggestion would fix or break, worked out before the user applies it |
+| `lib/ai/` | The AI providers, their saved keys, and how each is spoken to |
 | `lib/theme.js`, `app/globals.css` | Light and dark: every themed colour is a CSS variable |
 | `components/three/` | The 3D bench; models are drawn in code, nothing is downloaded |
 | `db/migrations/` | SQL files, applied once each in name order by `scripts/migrate.mjs` |
@@ -67,4 +69,4 @@ Errors are `{ ok: false, error }` with a message that can be shown as it is.
 | `GET`, `POST /api/compile` | Is the compiler ready; compile `{ board, files }` |
 | `GET`, `POST /api/ai` | List the AI providers (never their keys); save one, or `{ op: "models" }` / `{ op: "test", model }` to try it |
 | `PATCH`, `DELETE /api/ai/:id` | Change or remove a provider |
-| `POST /api/assistant` | Ask `{ projectId, message, model? }` (server-sent events) |
+| `POST /api/assistant` | Ask `{ projectId, message, model?, history?, now? }` (server-sent events); `now` is what the browser sees: compile errors, readings |

@@ -10,7 +10,8 @@ export const maxDuration = 300;
 const sse = (payload) => `data: ${JSON.stringify(payload)}\n\n`;
 
 /**
- * POST { projectId, message, model?: { connection, model }, history?, selection?, activeFile?, serial? }
+ * POST { projectId, message, model?: { connection, model }, history?, selection?, activeFile?, serial?,
+ *        now?: { level, compile[], running, seconds, readings[], problems[] } }
  * Streams server-sent events: { type: "delta", text } while the answer is written, then
  * { type: "done", text, code[], circuit, notes[], model } or { type: "error", error, settings }, where
  * `settings` means the fix is in AI settings. The project
@@ -44,6 +45,7 @@ export const POST = route(async (request, db) => {
           selection: body.selection,
           activeFile: body.activeFile,
           serial: body.serial,
+          now: body.now,
           model,
           signal: stop.signal,
           onText: (text) => send({ type: "delta", text })

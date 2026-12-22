@@ -106,7 +106,7 @@ export default function AiSettings({ onClose }) {
           </button>
         ) : null}
 
-        <p className="border-t border-slate-200 pt-3 text-[12px] text-slate-500">When you ask the assistant something, your question, circuit and code go to the provider you chose. Keys are kept in WireLab's database on this computer and are sent only to their own provider.</p>
+        <p className="border-t border-slate-200 pt-3 text-[12px] text-slate-500">When you ask the assistant something, your question, circuit, code and what the running sketch shows go to the provider you chose. A real board's Serial output goes only if you tick the box for it. Keys are kept in WireLab's database on this computer and are sent only to their own provider.</p>
       </div>
     </Modal>
   );

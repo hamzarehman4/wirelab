@@ -7,8 +7,8 @@
  */
 
 import { useState } from "react";
-import { conceptFor } from "../lib/learn/concepts";
-import { LearnWhy } from "./GuidePanel";
+import { AskButton, IssueHelp } from "./IssueHelp";
+import { askAboutCompile } from "../lib/assistantAsk";
 import { boardForComponentType, codePinName } from "../lib/boards";
 import { getComponentDef } from "../lib/components";
 import { DC_DISCLAIMER, PIN_MODES, defaultControl, effectiveMode, formatAmps, formatVolts, PIN_ELECTRICS } from "../lib/dc";
@@ -132,6 +132,19 @@ export function readingText(r) {
     default:
       return supplyText(r);
   }
+}
+
+/** One part for the assistant: what it is doing, and what the user has set it to. */
+export function liveText(comp, reading, control) {
+  const bits = [readingText(reading)];
+  const value = control ?? defaultControl(comp.type);
+  if (SENSOR_CONTROLS[comp.type]) {
+    const set = sensorValues(comp.type, control);
+    bits.push(`the user set it to ${SENSOR_CONTROLS[comp.type].map((c) => `${c.label.toLowerCase()} ${sensorValueText(comp.type, c.key, set[c.key], c.unit)}`).join(", ")}`);
+  } else if (comp.type === "push-button") bits.push(value ? "pressed" : "not pressed");
+  else if (typeof value === "boolean") bits.push(value ? "active" : "not active");
+  else if (typeof value === "number") bits.push(comp.type === "lm35" ? `the user set it to ${value} °C` : `the user set it to ${pct(value)}`);
+  return bits.filter(Boolean).join("; ");
 }
 
 /** Plain-words reading for the Beginner level (falls back to the normal one for parts without numbers). */
@@ -308,7 +321,7 @@ export function Control({ comp, def, value, onChange, name: shownName }) {
  *   onControl: (id: string, value: any) => void; onResetFromCode: () => void; onFocusIssue: (i: any) => void;
  * }} props
  */
-export default function SimPanel({ on, dc, sim, circuit, netlist, fromCode, run = null, devices = null, codeIssues = [], level = "intermediate", start = null, onShowCode, onFixCode, onStart, onStop, onPinMode, onControl, onResetFromCode, onFocusIssue, onConcept = null }) {
+export default function SimPanel({ on, dc, sim, circuit, netlist, fromCode, run = null, devices = null, codeIssues = [], level = "intermediate", start = null, onShowCode, onFixCode, onStart, onStop, onPinMode, onControl, onResetFromCode, onFocusIssue, onConcept = null, onAsk = null }) {
   const running = run?.status === "running";
   const beginner = level === "beginner";
   const advanced = level === "advanced";
@@ -422,7 +435,7 @@ export default function SimPanel({ on, dc, sim, circuit, netlist, fromCode, run 
                   <p className="text-[12.5px] font-medium text-slate-900">{i.title}</p>
                   <p className="mt-0.5 text-[12px] leading-relaxed text-slate-600">{i.detail}</p>
                 </button>
-                <LearnWhy concept={conceptFor(i.code)} onOpen={onConcept} />
+                <IssueHelp issue={i} onConcept={onConcept} onAsk={onAsk} />
               </li>
             ))}
           </ul>
@@ -548,7 +561,7 @@ export default function SimPanel({ on, dc, sim, circuit, netlist, fromCode, run 
  * Compiler errors under the code editor after a failed Run. "Show" jumps to the line.
  * @param {{ run: { errors: any[]; warnings: any[]; log: string }; onShow: (at: { file: string; line: number }) => void; onClose: () => void }} props
  */
-export function CompileProblems({ run, onShow, onClose }) {
+export function CompileProblems({ run, onShow, onClose, onAsk }) {
   const list = [...(run.errors || []), ...(run.warnings || [])];
   return (
     <div className="flex max-h-[45%] min-h-[64px] shrink-0 flex-col border-t border-rose-200 bg-surface" role="region" aria-label="Compile errors">
@@ -557,8 +570,9 @@ export function CompileProblems({ run, onShow, onClose }) {
         <span className="text-[12.5px] font-semibold text-slate-900">
           Didn&apos;t compile — {run.errors.length} error{run.errors.length === 1 ? "" : "s"}
         </span>
-        <span className="text-[11.5px] text-slate-500">Fix the code, then press Start again.</span>
-        <button type="button" onClick={onClose} className="ml-auto text-[12px] text-slate-500 hover:text-slate-900">
+        <span className="hidden text-[11.5px] text-slate-500 sm:inline">Fix the code, then press Start again.</span>
+        <AskButton onClick={() => onAsk(askAboutCompile().text)} className="ml-auto" />
+        <button type="button" onClick={onClose} className="text-[12px] text-slate-500 hover:text-slate-900">
           Close
         </button>
       </div>

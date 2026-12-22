@@ -74,7 +74,7 @@ No account, no cloud. Your projects live in your own Postgres database, and once
     </td>
     <td valign="top">
       <h3>🤖 AI assistant (optional)</h3>
-      Ask about your circuit, find mistakes and get code suggestions. Bring your own key for <b>OpenAI, Claude, Gemini, OpenRouter or Groq</b>, or stay fully local with <b>Ollama</b>. Set up several models and switch between them in the chat.
+      It sees your wiring, code, compile errors and the running circuit. Ask why something doesn't work, and it explains and suggests a fix. Its code is compiled and its wiring checked before you decide, and nothing changes until you apply it. Bring your own key for <b>OpenAI, Claude, Gemini, OpenRouter or Groq</b>, or stay fully local with <b>Ollama</b>. Set up several models and switch between them in the chat.
     </td>
   </tr>
 </table>

@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { conceptFor } from "../lib/learn/concepts";
-import { LearnWhy } from "./GuidePanel";
+import { askAboutPart } from "../lib/assistantAsk";
+import { AskButton, IssueHelp } from "./IssueHelp";
 import { getBoardProfile, codePinName } from "../lib/boards";
 import { WIRE_COLORS, WIRE_STYLES } from "../lib/constants";
 import { COMPONENT_CATEGORIES, getComponentDef, listComponentsByCategory } from "../lib/components";
 import { describeNets } from "../lib/netlist";
 import { parsePinRef } from "../lib/schema";
 import { VALIDATION_DISCLAIMER } from "../lib/validate";
-import { partName } from "../lib/names";
+import { partName, pinName } from "../lib/names";
 import { partSupport } from "../lib/support";
 import { InfoLine } from "./SimPanel";
 import { PART_MIME } from "./CircuitCanvas";
@@ -32,13 +32,6 @@ export const ROLE_LABEL = {
   control: "Control",
   nc: "Not connected",
   hole: "Hole"
-};
-
-const pinText = (circuit, ref) => {
-  const r = parsePinRef(ref);
-  const comp = circuit.components.find((c) => c.id === r?.inst);
-  const pin = getComponentDef(comp?.type)?.pinById.get(r?.pin);
-  return `${comp ? partName(circuit, comp) : r?.inst} · ${pin ? pin.label.split(" (")[0] : r?.pin}`;
 };
 
 /* ───────────── Library ───────────── */
@@ -300,7 +293,7 @@ function Section({ title, children }) {
   );
 }
 
-export function PropertiesPanel({ circuit, netlist, selection, boardId, issues, project, level = "intermediate", highlighted = null, onHighlight, onUpdatePart, onUpdateWire, onDelete, onRotate, onDescription, onBuildSheet = null }) {
+export function PropertiesPanel({ circuit, netlist, selection, boardId, issues, project, level = "intermediate", highlighted = null, onHighlight, onUpdatePart, onUpdateWire, onDelete, onRotate, onDescription, onBuildSheet = null, onAsk = null }) {
   const board = getBoardProfile(boardId);
 
   if (selection.wire) {
@@ -310,9 +303,9 @@ export function PropertiesPanel({ circuit, netlist, selection, boardId, issues, 
     return (
       <div>
         <Section title="Wire">
-          <p className="text-[13px] text-slate-800">{pinText(circuit, k.from)}</p>
+          <p className="text-[13px] text-slate-800">{pinName(circuit, k.from)}</p>
           <p className="py-0.5 text-[12px] text-slate-400">to</p>
-          <p className="text-[13px] text-slate-800">{pinText(circuit, k.to)}</p>
+          <p className="text-[13px] text-slate-800">{pinName(circuit, k.to)}</p>
         </Section>
         <Section title="Colour">
           <div className="flex flex-wrap gap-1.5">
@@ -403,6 +396,7 @@ export function PropertiesPanel({ circuit, netlist, selection, boardId, issues, 
             </div>
           </div>
           <p className="mt-2 text-[12.5px] leading-relaxed text-slate-600">{def.description}</p>
+          {onAsk && !def.breadboard ? <AskButton onClick={() => onAsk(askAboutPart(partName(circuit, comp)).text)} label="Ask what it does here" className="mt-1.5" /> : null}
           <div className="mt-3">
             <label className={labelCls}>Label</label>
             <CommitField value={comp.label} maxLength={60} ariaLabel="Label" onCommit={(v) => onUpdatePart(comp.id, { label: v })} />
@@ -494,7 +488,7 @@ export function PropertiesPanel({ circuit, netlist, selection, boardId, issues, 
                         <span className="shrink-0 text-slate-400">{ROLE_LABEL[pin.role] || pin.role}</span>
                       </div>
                       {codeName ? <div className="text-slate-500">In code: {codeName}</div> : null}
-                      <div className="text-slate-500">{others.length ? `→ ${others.slice(0, 4).map((r) => pinText(circuit, r)).join(", ")}${others.length > 4 ? ` +${others.length - 4}` : ""}` : "Not connected"}</div>
+                      <div className="text-slate-500">{others.length ? `→ ${others.slice(0, 4).map((r) => pinName(circuit, r)).join(", ")}${others.length > 4 ? ` +${others.length - 4}` : ""}` : "Not connected"}</div>
                     </li>
                   );
                 })}
@@ -655,7 +649,7 @@ const SEV = {
   info: { label: "Tips", dot: "bg-slate-400", row: "border-slate-200 bg-surface" }
 };
 
-export function ChecksPanel({ issues, onFocusIssue, hasParts, code, onConcept = null }) {
+export function ChecksPanel({ issues, onFocusIssue, hasParts, code, onConcept = null, onAsk = null }) {
   return (
     <div className="p-3">
       <InfoLine className="mb-2.5" text="Catches common wiring mistakes; it can't prove a circuit is safe" detail={VALIDATION_DISCLAIMER} />
@@ -684,7 +678,7 @@ export function ChecksPanel({ issues, onFocusIssue, hasParts, code, onConcept = 
                       {i.detail ? <p className="mt-0.5 text-[12px] leading-relaxed text-slate-600">{i.detail}</p> : null}
                       {i.fix ? <p className="mt-1 text-[12px] leading-relaxed text-slate-800">Fix: {i.fix}</p> : null}
                     </button>
-                    <LearnWhy concept={conceptFor(i.code)} onOpen={onConcept} />
+                    <IssueHelp issue={i} onConcept={onConcept} onAsk={onAsk} />
                   </li>
                 ))}
               </ul>
@@ -692,13 +686,13 @@ export function ChecksPanel({ issues, onFocusIssue, hasParts, code, onConcept = 
           );
         })
       )}
-      {code && hasParts ? <CodeChecks code={code} onFocusIssue={onFocusIssue} onConcept={onConcept} /> : null}
+      {code && hasParts ? <CodeChecks code={code} onFocusIssue={onFocusIssue} onConcept={onConcept} onAsk={onAsk} /> : null}
     </div>
   );
 }
 
 /** Sketch vs wiring: pins the code uses that aren't wired, wired parts the code ignores, and so on. */
-function CodeChecks({ code, onFocusIssue, onConcept }) {
+function CodeChecks({ code, onFocusIssue, onConcept, onAsk }) {
   return (
     <section className="mt-4 border-t border-slate-200 pt-3" aria-label="Code and circuit">
       <h3 className="mb-1.5 text-[12px] font-semibold text-slate-600">Code ↔ circuit</h3>
@@ -717,7 +711,7 @@ function CodeChecks({ code, onFocusIssue, onConcept }) {
                 <p className="text-[12.5px] font-medium text-slate-900">{i.title}</p>
                 {i.detail ? <p className="mt-0.5 text-[12px] leading-relaxed text-slate-600">{i.detail}</p> : null}
               </button>
-              <LearnWhy concept={conceptFor(i.code)} onOpen={onConcept} />
+              <IssueHelp issue={i} onConcept={onConcept} onAsk={onAsk} />
               {i.at || i.fix ? (
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {i.fix ? (
@@ -763,7 +757,7 @@ export function ConnectionsList({ circuit, netlist, onHighlight, highlighted }) 
                 className={`w-full rounded-md border px-2.5 py-2 text-left text-[12px] ${active ? "border-amber-400 bg-amber-50" : "border-slate-200 bg-surface hover:border-slate-300"}`}
               >
                 <span className="mb-0.5 block text-[11px] font-semibold text-slate-400">Group {n + 1}</span>
-                {[...new Set(pins.map((p) => pinText(circuit, p)))].map((t) => (
+                {[...new Set(pins.map((p) => pinName(circuit, p)))].map((t) => (
                   <span key={t} className="block text-slate-700">
                     {t}
                   </span>
