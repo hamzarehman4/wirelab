@@ -1,7 +1,7 @@
 import dynamic from "next/dynamic";
-import LabLoading from "../components/LabLoading";
+import BandLoading from "../components/BandLoading";
 
-const LabProjectsExperience = dynamic(() => import("../components/LabProjectsExperience"), { loading: LabLoading });
+const LabProjectsExperience = dynamic(() => import("../components/LabProjectsExperience"), { loading: BandLoading });
 
 export default function ProjectsPage() {
   return <LabProjectsExperience />;

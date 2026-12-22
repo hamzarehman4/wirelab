@@ -20,6 +20,7 @@
     "test:browser": "node --test test/browser/lab.browser.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "5.3.1",
     "@monaco-editor/loader": "1.7.0",
     "@react-three/fiber": "9.8.2",
     "avr8js": "0.21.1",

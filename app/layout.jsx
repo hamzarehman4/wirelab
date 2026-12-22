@@ -1,3 +1,4 @@
+import "@fontsource-variable/archivo/wdth.css";
 import "./globals.css";
 
 export const metadata = {

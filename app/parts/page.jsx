@@ -1,7 +1,7 @@
 import dynamic from "next/dynamic";
-import LabLoading from "../../components/LabLoading";
+import BandLoading from "../../components/BandLoading";
 
-const LabComponentsExperience = dynamic(() => import("../../components/LabComponentsExperience"), { loading: LabLoading });
+const LabComponentsExperience = dynamic(() => import("../../components/LabComponentsExperience"), { loading: BandLoading });
 
 export const metadata = { title: "Parts library — WireLab" };
 

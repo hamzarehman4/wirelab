@@ -51,7 +51,9 @@ const PATHS = {
   camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3 3 0 100-6 3 3 0 000 6z",
   hand: "M5 3l14 8-6 1.5L10 19z",
   book: "M4 19V5a2 2 0 012-2h14v14H6a2 2 0 00-2 2zm0 0a2 2 0 002 2h14v-4",
-  print: "M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"
+  print: "M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z",
+  clock: "M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z",
+  resistor: "M2 12h4l2-4 3 8 3-8 3 8 2-4h3"
 };
 
 export function LabIcon({ name, className = "h-4 w-4", strokeWidth = 1.8 }) {

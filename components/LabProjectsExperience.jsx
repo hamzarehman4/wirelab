@@ -1,52 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_BOARD_ID, LAB_BOARDS, getBoardProfile, isPausedBoard } from "../lib/boards";
 import { LAB_LIMITS } from "../lib/constants";
 import { getComponentDef } from "../lib/components";
 import { STARTERS, starterFits } from "../lib/templates";
 import { TRACKS } from "../lib/learn/index";
-import { LabMark, LabWordmark } from "./LabMark";
+import BlinkBoard from "./BlinkBoard";
+import { BoardBand, btnCyan, btnGhost, btnInk, btnLine, focusDark, focusLight } from "./boardUi";
 import { PartThumb } from "./PartArt";
 import { labFetch } from "./labApi";
-import { LabIcon, LabToast, Modal, Spinner, btn, btnPrimary, input, label as labelCls, timeAgo } from "./labUi";
+import { LabIcon, LabToast, Modal, Spinner, input, label as labelCls, timeAgo } from "./labUi";
 
-/** The top bar: name, Projects | Parts library, the page's own action. */
-export function LabSubnav({ action }) {
-  const pathname = usePathname();
-  const items = [
-    { href: "/", label: "Projects" },
-    { href: "/parts", label: "Parts library" }
-  ];
-  return (
-    <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
-      <Link href="/" className="flex shrink-0 items-center gap-2 py-2.5 sm:mr-2" aria-label="WireLab home">
-        <LabMark size={22} />
-        <LabWordmark className="hidden text-[15px] sm:inline" />
-      </Link>
-      <nav className="flex gap-1" aria-label="WireLab">
-        {items.map((it) => {
-          const active = pathname === it.href;
-          return (
-            <Link
-              key={it.href}
-              href={it.href}
-              aria-current={active ? "page" : undefined}
-              className={`whitespace-nowrap border-b-2 px-2 py-3 text-[13px] ${active ? "border-slate-900 font-semibold text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`}
-            >
-              {it.label}
-            </Link>
-          );
-        })}
-      </nav>
-      <div className="ml-auto flex items-center gap-3">
-        {action}
-      </div>
-    </div>
-  );
-}
+export { LabSubnav } from "./boardUi";
+
+/** The examples offered on the board band, one click each. */
+const EXAMPLES = [
+  ["arduino-uno", "blink"],
+  ["arduino-uno", "button-led"],
+  ["arduino-uno", "traffic-light"],
+  ["arduino-nano", "blink"]
+];
 
 function BoardThumb({ boardId, size = 34 }) {
   const def = getComponentDef(getBoardProfile(boardId)?.componentType);
@@ -73,6 +49,8 @@ function NewProjectDialog({ onClose, onCreated }) {
     }
   };
 
+  const choice = (on) => (on ? "border-mask bg-bench ring-1 ring-mask" : "border-line hover:border-[#b9c5d6]");
+
   return (
     <Modal
       title="New project"
@@ -80,17 +58,17 @@ function NewProjectDialog({ onClose, onCreated }) {
       busy={busy}
       footer={
         <>
-          <button type="button" onClick={onClose} disabled={busy} className={`${btn} h-9`}>
+          <button type="button" onClick={onClose} disabled={busy} className={`${btnLine} h-9`}>
             Cancel
           </button>
-          <button type="submit" form="lab-new-project" disabled={busy} className={`${btnPrimary} h-9`}>
+          <button type="submit" form="lab-new-project" disabled={busy} className={`${btnInk} h-9`}>
             {busy ? <Spinner className="h-3.5 w-3.5" /> : null}
             Create project
           </button>
         </>
       }
     >
-      <form id="lab-new-project" onSubmit={create} className="space-y-4">
+      <form id="lab-new-project" onSubmit={create} className="space-y-5">
         <div>
           <label htmlFor="lab-name" className={labelCls}>
             Name
@@ -99,9 +77,9 @@ function NewProjectDialog({ onClose, onCreated }) {
         </div>
         <fieldset>
           <legend className={labelCls}>Board</legend>
-          <div className="space-y-1.5">
+          <div className="grid gap-2 sm:grid-cols-2">
             {LAB_BOARDS.map((b) => (
-              <label key={b.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 ${board === b.id ? "border-slate-900 bg-slate-50" : "border-slate-200 hover:border-slate-300"}`}>
+              <label key={b.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-trace-ink ${choice(board === b.id)}`}>
                 <input
                   type="radio"
                   name="board"
@@ -113,11 +91,11 @@ function NewProjectDialog({ onClose, onCreated }) {
                   }}
                   className="sr-only"
                 />
-                <BoardThumb boardId={b.id} size={30} />
+                <BoardThumb boardId={b.id} size={32} />
                 <span className="min-w-0">
-                  <span className="block text-[13px] font-medium text-slate-900">{b.name}</span>
-                  <span className="block text-[12px] text-slate-500">
-                    {b.logicVoltage} V logic{b.family === "esp32" ? " · Wi‑Fi + Bluetooth" : ""}
+                  <span className="block text-[13.5px] font-semibold text-ink">{b.name}</span>
+                  <span className="block text-[12px] text-ink-muted">
+                    {b.logicVoltage} V logic{b.family === "esp32" ? ", Wi‑Fi and Bluetooth" : ""}
                   </span>
                 </span>
               </label>
@@ -126,24 +104,24 @@ function NewProjectDialog({ onClose, onCreated }) {
         </fieldset>
         <fieldset>
           <legend className={labelCls}>Start with</legend>
-          <div className="grid max-h-[22rem] gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-2">
+          <div className="grid max-h-[22rem] gap-2 overflow-y-auto pr-0.5 sm:grid-cols-2">
             {STARTERS.map((s) => {
               const fits = starterFits(s.id, board);
               return (
                 <label
                   key={s.id}
-                  className={`block rounded-lg border px-3 py-2 ${!fits ? "cursor-not-allowed border-slate-100 opacity-60" : starter === s.id ? "cursor-pointer border-slate-900 bg-slate-50" : "cursor-pointer border-slate-200 hover:border-slate-300"}`}
+                  className={`block rounded-xl border px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-trace-ink ${!fits ? "cursor-not-allowed border-line opacity-55" : `cursor-pointer ${choice(starter === s.id)}`}`}
                   title={fits ? undefined : "Written for the Arduino Uno and Nano"}
                 >
                   <input type="radio" name="starter" value={s.id} checked={starter === s.id} disabled={!fits} onChange={() => setStarter(s.id)} className="sr-only" />
-                  <span className="block text-[13px] font-medium text-slate-900">{s.label}</span>
-                  <span className="block text-[12px] text-slate-500">{fits ? s.description : "Uno or Nano only, for now"}</span>
+                  <span className="block text-[13.5px] font-semibold text-ink">{s.label}</span>
+                  <span className="mt-0.5 block text-[12px] leading-snug text-ink-muted">{fits ? s.description : "Uno or Nano only, for now"}</span>
                 </label>
               );
             })}
           </div>
         </fieldset>
-        {error ? <p className="rounded-md bg-rose-50 px-2.5 py-2 text-[12.5px] text-rose-800">{error}</p> : null}
+        {error ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-[12.5px] text-rose-800">{error}</p> : null}
       </form>
     </Modal>
   );
@@ -159,40 +137,71 @@ function ProjectCard({ project, onDuplicate, onDelete, busy }) {
     return () => window.removeEventListener("pointerdown", close);
   }, [menu]);
   const board = getBoardProfile(project.board);
+  const item = "block w-full px-3.5 py-2 text-left text-[13px] transition-colors focus-visible:bg-bench focus-visible:outline-none";
   return (
-    <div className="relative flex flex-col rounded-xl border border-slate-200 bg-white transition hover:border-slate-300">
-      <Link href={`/projects/${project.id}`} className="flex flex-1 items-start gap-3 p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50">
-          <BoardThumb boardId={project.board} size={38} />
+    <article className="relative flex rounded-2xl border border-line bg-white transition-colors hover:border-[#b9c5d6]">
+      <Link href={`/projects/${project.id}`} className={`flex flex-1 items-start gap-4 rounded-2xl p-4 pr-12 ${focusLight}`}>
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-bench ring-1 ring-inset ring-line">
+          <BoardThumb boardId={project.board} size={46} />
         </span>
-        <span className="min-w-0 flex-1 pr-6">
-          <span className="block truncate text-[14px] font-semibold text-slate-900">{project.name}</span>
-          <span className="mt-0.5 block text-[12px] text-slate-500">
+        <span className="min-w-0 flex-1 pt-0.5">
+          <span className="block truncate text-[15.5px] font-semibold leading-snug text-ink">{project.name}</span>
+          <span className="mt-0.5 block text-[13px] text-ink-body">
             {board?.name || project.board}
-            {isPausedBoard(project.board) ? " (paused)" : ""} · edited {timeAgo(project.updatedAt)}
+            {isPausedBoard(project.board) ? " (paused)" : ""}
           </span>
-          {project.description ? <span className="mt-1.5 line-clamp-2 block text-[12.5px] leading-relaxed text-slate-600">{project.description}</span> : null}
+          {project.description ? <span className="mt-1.5 line-clamp-2 block text-[13px] leading-relaxed text-ink-body">{project.description}</span> : null}
+          <span className="mt-1.5 block text-[12.5px] text-ink-muted">Edited {timeAgo(project.updatedAt)}</span>
         </span>
       </Link>
-      <div ref={menuRef} className="absolute right-2 top-2">
-        <button type="button" onClick={() => setMenu((v) => !v)} disabled={busy} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label={`More actions for ${project.name}`} aria-expanded={menu}>
+      <div ref={menuRef} className="absolute right-2.5 top-2.5">
+        <button
+          type="button"
+          onClick={() => setMenu((v) => !v)}
+          disabled={busy}
+          className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-bench hover:text-ink ${focusLight}`}
+          aria-label={`More actions for ${project.name}`}
+          aria-expanded={menu}
+        >
           {busy ? <Spinner className="h-3.5 w-3.5" /> : <LabIcon name="dots" className="h-4 w-4" strokeWidth={3} />}
         </button>
         {menu ? (
-          <div className="absolute right-0 top-9 z-20 w-40 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-            <button type="button" onClick={() => { setMenu(false); onDuplicate(project); }} className="block w-full px-3 py-1.5 text-left text-[13px] text-slate-700 hover:bg-slate-50">
+          <div className="absolute right-0 top-9 z-20 w-44 overflow-hidden rounded-xl border border-line bg-white py-1.5 shadow-[0_12px_32px_-12px_rgba(20,33,60,0.35)]">
+            <button type="button" onClick={() => { setMenu(false); onDuplicate(project); }} className={`${item} text-ink hover:bg-bench`}>
               Duplicate
             </button>
-            <a href={`/api/projects/${project.id}/export`} download onClick={() => setMenu(false)} className="block w-full px-3 py-1.5 text-left text-[13px] text-slate-700 hover:bg-slate-50">
+            <a href={`/api/projects/${project.id}/export`} download onClick={() => setMenu(false)} className={`${item} text-ink hover:bg-bench`}>
               Download
             </a>
-            <button type="button" onClick={() => { setMenu(false); onDelete(project); }} className="block w-full px-3 py-1.5 text-left text-[13px] text-rose-600 hover:bg-rose-50">
+            <div className="my-1.5 h-px bg-line" />
+            <button type="button" onClick={() => { setMenu(false); onDelete(project); }} className={`${item} text-rose-700 hover:bg-rose-50`}>
               Delete
             </button>
           </div>
         ) : null}
       </div>
-    </div>
+    </article>
+  );
+}
+
+/** A guided project's place in its track: a via, filled once the project is done. */
+function Via({ n, state }) {
+  if (state === "done") {
+    return (
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-trace-ink text-white" title="Done">
+        <LabIcon name="check" className="h-4 w-4" strokeWidth={2.6} />
+        <span className="sr-only">Done</span>
+      </span>
+    );
+  }
+  return (
+    <span
+      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold tabular-nums ${state === "started" ? "text-trace-ink ring-2 ring-inset ring-trace-ink" : "text-ink-muted ring-1 ring-inset ring-line"}`}
+      title={state === "started" ? "Started" : undefined}
+    >
+      {n}
+      {state === "started" ? <span className="sr-only">, started</span> : null}
+    </span>
   );
 }
 
@@ -202,7 +211,8 @@ function LearnSection({ projects, onToast }) {
   const [track, setTrack] = useState("beginner");
   const [board, setBoard] = useState("arduino-uno");
   const [busy, setBusy] = useState("");
-  const list = TRACKS.find((t) => t.id === track)?.projects || [];
+  const current = TRACKS.find((t) => t.id === track);
+  const list = current?.projects || [];
   // The latest project following each guide (the list comes newest first).
   const mine = new Map();
   for (const p of projects || []) if (p.guide?.id && !mine.has(p.guide.id)) mine.set(p.guide.id, p);
@@ -219,63 +229,125 @@ function LearnSection({ projects, onToast }) {
   };
 
   return (
-    <section className="mt-6" aria-label="Guided projects" data-learn>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className="text-[14px] font-semibold text-slate-900">Guided projects</h2>
-        <div className="flex overflow-hidden rounded-md border border-slate-200 text-[12px]" role="tablist" aria-label="Track">
-          {TRACKS.map((t) => (
-            <button key={t.id} type="button" role="tab" aria-selected={track === t.id} onClick={() => setTrack(t.id)} className={`h-7 px-2.5 ${track === t.id ? "bg-slate-900 font-semibold text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`} data-track={t.id}>
-              {t.label} · {t.projects.length}
-            </button>
-          ))}
+    <section className="pt-14" aria-labelledby="wl-guided" data-learn>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div>
+          <h2 id="wl-guided" className="text-[22px] font-bold leading-tight tracking-[-0.01em] text-ink stretch-wide">
+            Guided projects
+          </h2>
+          <p className="mt-1.5 max-w-[52ch] text-[14px] leading-relaxed text-ink-body">{current?.hint}. Each project walks you through the build and checks every step as you go.</p>
         </div>
-        <span className="text-[12px] text-slate-500">{TRACKS.find((t) => t.id === track)?.hint}</span>
-        <label className="ml-auto flex items-center gap-1.5 text-[12px] text-slate-500">
-          Board
-          <select value={board} onChange={(e) => setBoard(e.target.value)} className="h-7 rounded-md border border-slate-200 bg-white px-1.5 text-[12px] text-slate-700">
-            <option value="arduino-uno">Arduino Uno</option>
-            <option value="arduino-nano">Arduino Nano</option>
-          </select>
-        </label>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="flex gap-1 rounded-xl border border-line bg-white p-1" role="tablist" aria-label="Track">
+            {TRACKS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={track === t.id}
+                onClick={() => setTrack(t.id)}
+                data-track={t.id}
+                className={`inline-flex h-8 items-center gap-2 rounded-lg px-3 text-[13px] transition-colors ${focusLight} ${track === t.id ? "bg-mask font-semibold text-silk" : "text-ink-body hover:bg-bench hover:text-ink"}`}
+              >
+                {t.label}
+                <span className={`tabular-nums ${track === t.id ? "text-silk-muted" : "text-ink-muted"}`}>{t.projects.length}</span>
+              </button>
+            ))}
+          </div>
+          <label className="flex items-center gap-2 text-[13px] text-ink-body">
+            Board
+            <select value={board} onChange={(e) => setBoard(e.target.value)} className={`h-10 rounded-xl border border-line bg-white px-2.5 text-[13px] font-medium text-ink ${focusLight}`}>
+              <option value="arduino-uno">Arduino Uno</option>
+              <option value="arduino-nano">Arduino Nano</option>
+            </select>
+          </label>
+        </div>
       </div>
-      <ol className="mt-2.5 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+      <ol className="mt-6 grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 xl:grid-cols-3">
         {list.map((g) => {
           const own = mine.get(g.id);
           const parts = g.parts.reduce((n, p) => n + p[1], 0);
           return (
-            <li key={g.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-3.5" data-guided-card={g.id}>
-              <span className="flex items-baseline gap-2">
-                <span className="text-[12px] font-semibold tabular-nums text-slate-400">{g.n}</span>
-                <span className="min-w-0 flex-1 text-[13.5px] font-semibold text-slate-900">{g.title}</span>
-                {own?.guide.completed ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-emerald-700">
-                    <LabIcon name="check" className="h-3.5 w-3.5" strokeWidth={2.5} />
-                    Done
-                  </span>
-                ) : null}
-              </span>
-              <span className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-slate-600">{g.goal}</span>
-              <span className="mt-auto flex items-center gap-2 pt-2.5">
-                <span className="text-[11.5px] text-slate-500">
-                  about {g.minutes} min · {parts} part{parts === 1 ? "" : "s"}
+            <li key={g.id} className="flex flex-col bg-white p-5" data-guided-card={g.id}>
+              <div className="flex items-start gap-3.5">
+                <Via n={g.n} state={own?.guide.completed ? "done" : own ? "started" : "new"} />
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-[15px] font-semibold leading-snug text-ink">{g.title}</h3>
+                  <p className="mt-1 line-clamp-2 text-[13.5px] leading-relaxed text-ink-body">{g.goal}</p>
+                </div>
+              </div>
+              <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-5 sm:pl-[46px]">
+                <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-muted">
+                  <LabIcon name="clock" className="h-3.5 w-3.5" />
+                  About {g.minutes} min
                 </span>
-                <span className="ml-auto flex gap-1.5">
+                <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-muted">
+                  <LabIcon name="resistor" className="h-3.5 w-3.5" />
+                  {parts} part{parts === 1 ? "" : "s"}
+                </span>
+                <span className="ml-auto flex gap-2">
                   {own ? (
-                    <Link href={`/projects/${own.id}`} className={`${own.guide.completed ? btn : btnPrimary} h-7`}>
+                    <Link href={`/projects/${own.id}`} className={`${own.guide.completed ? btnLine : btnInk} h-8`}>
                       {own.guide.completed ? "Open" : "Continue"}
                     </Link>
                   ) : null}
-                  <button type="button" onClick={() => void start(g.id)} disabled={Boolean(busy)} className={`${own ? btn : btnPrimary} h-7`} title={own ? "Start this project again, in a new copy" : undefined}>
+                  <button type="button" onClick={() => void start(g.id)} disabled={Boolean(busy)} className={`${own ? btnLine : btnInk} h-8`} title={own ? "Start this project again, in a new copy" : undefined}>
                     {busy === g.id ? <Spinner className="h-3.5 w-3.5" /> : null}
                     {own ? "Start again" : "Start"}
                   </button>
                 </span>
-              </span>
+              </div>
             </li>
           );
         })}
       </ol>
     </section>
+  );
+}
+
+/** The board band's examples: one click makes the project and opens it. */
+function ExamplePads({ busy, onStart, onEmpty }) {
+  return (
+    <div className="pb-10 lg:pb-12">
+      <h2 className="text-[13.5px] font-medium text-silk-muted">Start from an example</h2>
+      <div className="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-5">
+        {EXAMPLES.map(([b, s]) => {
+          const key = `${b}:${s}`;
+          return (
+            <button
+              key={key}
+              type="button"
+              disabled={Boolean(busy)}
+              onClick={() => onStart(b, s)}
+              className={`flex items-center gap-3 rounded-xl border border-white/10 bg-mask-raised px-3 py-3 text-left transition-colors hover:border-trace/60 hover:bg-[#21345a] disabled:opacity-60 ${focusDark}`}
+            >
+              <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] sm:flex">
+                <BoardThumb boardId={b} size={34} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14px] font-semibold text-silk">{STARTERS.find((x) => x.id === s)?.label}</span>
+                <span className="block truncate text-[12.5px] text-silk-muted">{getBoardProfile(b)?.name}</span>
+              </span>
+              {busy === key ? <Spinner className="h-4 w-4 text-trace" /> : null}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          disabled={Boolean(busy)}
+          onClick={onEmpty}
+          className={`flex items-center gap-3 rounded-xl border border-dashed border-white/20 px-3 py-3 text-left transition-colors hover:border-trace/60 disabled:opacity-60 ${focusDark}`}
+        >
+          <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/15 text-silk-muted sm:flex">
+            <LabIcon name="plus" className="h-4 w-4" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-semibold text-silk">Empty project</span>
+            <span className="block text-[12.5px] text-silk-muted">Your board, your parts</span>
+          </span>
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -392,117 +464,102 @@ export default function LabProjectsExperience() {
 
   const actions = (
     <>
-      <label className={`${btn} h-8 shrink-0 cursor-pointer whitespace-nowrap focus-within:ring-2 focus-within:ring-slate-400 ${projects ? "" : "pointer-events-none opacity-50"}`} title="Open a project file (.lab.json)">
-        <LabIcon name="upload" className="h-3.5 w-3.5" />
-        Import
-        <input type="file" accept=".json,application/json" onChange={importFile} disabled={!projects} className="sr-only" data-import />
+      <label className={`${btnGhost} h-9 shrink-0 cursor-pointer whitespace-nowrap focus-within:ring-2 focus-within:ring-trace ${projects ? "" : "pointer-events-none opacity-50"}`} title="Open a project file (.lab.json)">
+        <LabIcon name="upload" className="h-4 w-4" />
+        <span className="hidden sm:inline">Import</span>
+        <input type="file" accept=".json,application/json" onChange={importFile} disabled={!projects} className="sr-only" aria-label="Import a project file" data-import />
       </label>
-      <button type="button" onClick={() => setCreating(true)} disabled={!projects} className={`${btnPrimary} h-8 shrink-0 whitespace-nowrap`}>
-        <LabIcon name="plus" className="h-3.5 w-3.5" />
-        New project
+      <button type="button" onClick={() => setCreating(true)} disabled={!projects} className={`${btnCyan} h-9 shrink-0 whitespace-nowrap`} aria-label="New project">
+        <LabIcon name="plus" className="h-4 w-4" strokeWidth={2.2} />
+        <span className="hidden sm:inline">New project</span>
       </button>
     </>
   );
 
+  const firstVisit = Boolean(projects && !projects.length);
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-slate-50">
-      <LabSubnav action={actions} />
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-        <div className="mx-auto w-full max-w-6xl">
-          {error ? (
-            <div className="mx-auto max-w-lg rounded-xl border border-slate-200 bg-white p-5 text-center">
-              <p className="text-[14px] text-slate-800">{error.message}</p>
-              <button type="button" onClick={() => void load()} className={`${btn} mt-3 h-9`}>
-                Try again
-              </button>
+    <div className="min-h-0 flex-1 overflow-y-auto bg-bench font-brand text-ink stretch-normal">
+      <BoardBand action={actions}>
+        <div className={`grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_440px] ${firstVisit ? "pb-10 pt-12 lg:pt-16" : "pb-8 pt-10 lg:pt-12"}`}>
+          <div>
+            <h1 className="text-[36px] font-bold leading-[1.02] tracking-[-0.025em] text-silk stretch-expanded sm:text-[48px] lg:text-[56px]">Wire it, code it, press Start.</h1>
+            <p className="mt-5 max-w-[34rem] text-[15.5px] leading-[1.65] text-silk-muted">
+              {firstVisit
+                ? "Put an Arduino Uno or Nano on the breadboard, wire up LEDs, sensors and motors, and write the sketch. Press Start and it runs on an emulated chip while every part on the bench reacts. WireLab checks the wiring as you build."
+                : "Your circuits run on an emulated chip, right here. When one works, upload the same sketch to the real board over USB."}
+            </p>
+          </div>
+          <BlinkBoard className="hidden w-full lg:block" />
+        </div>
+        <ExamplePads busy={quickBusy} onStart={quickStart} onEmpty={() => setCreating(true)} />
+      </BoardBand>
+
+      <main className="mx-auto w-full max-w-[1200px] px-4 pb-20 sm:px-8">
+        {error ? (
+          <div className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-white p-6 text-center">
+            <p className="text-[14.5px] leading-relaxed text-ink">{error.message}</p>
+            <button type="button" onClick={() => void load()} className={`${btnLine} mt-4 h-9`}>
+              Try again
+            </button>
+          </div>
+        ) : !projects ? (
+          <div className="grid gap-3 pt-10 sm:grid-cols-2 xl:grid-cols-3" aria-hidden>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-[98px] animate-pulse rounded-2xl bg-line/60 motion-reduce:animate-none" />
+            ))}
+          </div>
+        ) : projects.length ? (
+          <section className="pt-10" aria-labelledby="wl-yours">
+            <div className="flex items-baseline gap-3">
+              <h2 id="wl-yours" className="text-[22px] font-bold leading-tight tracking-[-0.01em] text-ink stretch-wide">
+                Your projects
+              </h2>
+              <span className="text-[14px] tabular-nums text-ink-muted">{projects.length}</span>
             </div>
-          ) : !projects ? (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="h-24 animate-pulse rounded-xl bg-slate-200/60" />
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {projects.map((p) => (
+                <ProjectCard key={p.id} project={p} busy={busyId === p.id} onDuplicate={duplicate} onDelete={remove} />
               ))}
             </div>
-          ) : !projects.length ? (
-            <div>
-              <div className="rounded-xl border border-slate-200 bg-white p-5">
-                <h2 className="text-[16px] font-semibold text-slate-900">Build a circuit, write its code, and check it before you wire real parts</h2>
-                <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-slate-600">
-                  Place an Arduino Uno or Nano on a breadboard, add LEDs, buttons, sensors and motors, and draw the wires. The Lab checks the wiring for common mistakes and the code editor holds your sketch. Press Start to run an Uno or Nano sketch on screen with its sensors and displays.
-                </p>
-                <h3 className="mt-4 text-[12px] font-semibold text-slate-500">Start from an example</h3>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                  {[
-                    ["arduino-uno", "blink"],
-                    ["arduino-uno", "button-led"],
-                    ["arduino-uno", "traffic-light"],
-                    ["arduino-nano", "blink"]
-                  ].map(([b, s]) => {
-                    const key = `${b}:${s}`;
-                    return (
-                      <button key={key} type="button" disabled={Boolean(quickBusy)} onClick={() => quickStart(b, s)} className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 text-left hover:border-slate-300 hover:bg-slate-50 disabled:opacity-60">
-                        <BoardThumb boardId={b} size={30} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[13px] font-medium text-slate-900">{STARTERS.find((x) => x.id === s)?.label}</span>
-                          <span className="block text-[12px] text-slate-500">{getBoardProfile(b)?.name}</span>
+          </section>
+        ) : null}
+
+        {projects ? <LearnSection projects={projects} onToast={setToast} /> : null}
+
+        {projects ? (
+          <div className="mt-12 border-t border-line pt-6">
+            <button type="button" onClick={() => setShowDeleted((v) => !v)} className={`inline-flex items-center gap-1.5 rounded-md text-[13px] font-medium text-ink-body hover:text-ink ${focusLight}`} aria-expanded={showDeleted}>
+              <LabIcon name="chevronDown" className={`h-4 w-4 transition-transform ${showDeleted ? "rotate-180" : ""}`} />
+              {showDeleted ? "Hide recently deleted" : "Recently deleted"}
+            </button>
+            {showDeleted ? (
+              <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-white">
+                <p className="border-b border-line bg-bench/60 px-5 py-2.5 text-[12.5px] text-ink-muted">Deleted projects are removed for good after 30 days.</p>
+                {!deleted ? (
+                  <p className="px-5 py-4 text-[13.5px] text-ink-muted">Loading…</p>
+                ) : !deleted.length ? (
+                  <p className="px-5 py-4 text-[13.5px] text-ink-muted">Nothing here.</p>
+                ) : (
+                  <ul className="divide-y divide-line">
+                    {deleted.map((p) => (
+                      <li key={p.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                        <span className="min-w-0">
+                          <span className="block truncate text-[13.5px] font-semibold text-ink">{p.name}</span>
+                          <span className="block text-[12.5px] text-ink-muted">Deleted {timeAgo(p.deletedAt)}</span>
                         </span>
-                        {quickBusy === key ? <Spinner className="h-3.5 w-3.5" /> : null}
-                      </button>
-                    );
-                  })}
-                </div>
-                <button type="button" onClick={() => setCreating(true)} className={`${btn} mt-3 h-9`}>
-                  Or start an empty project
-                </button>
+                        <button type="button" onClick={() => void restore(p.id)} className={`${btnLine} h-8 shrink-0`}>
+                          Restore
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-            </div>
-          ) : (
-            <section aria-label="Your projects">
-              <h2 className="mb-2 text-[14px] font-semibold text-slate-900">
-                Your projects <span className="font-normal text-slate-500">· {projects.length}</span>
-              </h2>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {projects.map((p) => (
-                  <ProjectCard key={p.id} project={p} busy={busyId === p.id} onDuplicate={duplicate} onDelete={remove} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {projects ? <LearnSection projects={projects} onToast={setToast} /> : null}
-
-          {projects ? (
-            <div className="mt-6">
-              <button type="button" onClick={() => setShowDeleted((v) => !v)} className="text-[12.5px] font-medium text-slate-500 hover:text-slate-800" aria-expanded={showDeleted}>
-                {showDeleted ? "Hide recently deleted" : "Recently deleted"}
-              </button>
-              {showDeleted ? (
-                <div className="mt-2 rounded-xl border border-slate-200 bg-white">
-                  <p className="border-b border-slate-100 px-4 py-2 text-[12px] text-slate-500">Deleted projects are removed for good after 30 days.</p>
-                  {!deleted ? (
-                    <p className="px-4 py-3 text-[13px] text-slate-500">Loading…</p>
-                  ) : !deleted.length ? (
-                    <p className="px-4 py-3 text-[13px] text-slate-500">Nothing here.</p>
-                  ) : (
-                    <ul className="divide-y divide-slate-100">
-                      {deleted.map((p) => (
-                        <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                          <span className="min-w-0">
-                            <span className="block truncate text-[13px] font-medium text-slate-800">{p.name}</span>
-                            <span className="block text-[12px] text-slate-500">Deleted {timeAgo(p.deletedAt)}</span>
-                          </span>
-                          <button type="button" onClick={() => void restore(p.id)} className={`${btn} h-8 shrink-0`}>
-                            Restore
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      </div>
+            ) : null}
+          </div>
+        ) : null}
+      </main>
       {creating ? <NewProjectDialog onClose={() => setCreating(false)} onCreated={(p) => router.push(`/projects/${p.id}`)} /> : null}
       <LabToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
