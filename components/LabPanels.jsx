@@ -14,7 +14,7 @@ import { partSupport } from "../lib/support";
 import { InfoLine } from "./SimPanel";
 import { PART_MIME } from "./CircuitCanvas";
 import { PartThumb } from "./PartArt";
-import { LabIcon, btn, btnPrimary, input, label as labelCls } from "./labUi";
+import { LabIcon, btn, btnPrimary, iconBtn, input, label as labelCls } from "./labUi";
 
 export const ROLE_LABEL = {
   gpio: "GPIO",
@@ -94,7 +94,7 @@ function partMeta(def) {
   return `${def.pins.length} pin${def.pins.length === 1 ? "" : "s"}`;
 }
 
-export function LibraryPanel({ onAdd, readOnly, thumbs }) {
+export function LibraryPanel({ onAdd, readOnly, thumbs, onClose = null }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");
   const [recent, setRecent] = useState([]);
@@ -150,7 +150,7 @@ export function LibraryPanel({ onAdd, readOnly, thumbs }) {
         onFocus={(e) => showPeek(def, e.currentTarget)}
         onBlur={hidePeek}
         aria-description={def.description}
-        className="group flex h-full w-full cursor-grab flex-col rounded-lg border border-slate-200 bg-white p-1.5 text-left transition-colors hover:border-slate-400 active:cursor-grabbing disabled:cursor-default disabled:opacity-60"
+        className="group flex h-full w-full cursor-grab flex-col rounded-lg border border-slate-200 bg-surface p-1.5 text-left transition-colors hover:border-slate-400 active:cursor-grabbing disabled:cursor-default disabled:opacity-60"
       >
         <span className="flex h-16 w-full items-center justify-center rounded-md bg-slate-50 group-hover:bg-slate-100">
           <PartPicture def={def} thumbs={thumbs} size={56} />
@@ -172,7 +172,15 @@ export function LibraryPanel({ onAdd, readOnly, thumbs }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 space-y-2 border-b border-slate-100 p-2">
+      <div className="shrink-0 space-y-2 border-b border-slate-200 p-2.5">
+        {onClose ? (
+          <div className="flex h-6 items-center justify-between pl-0.5">
+            <h2 className="text-[13.5px] font-semibold text-slate-900">Parts</h2>
+            <button type="button" onClick={onClose} className={`${iconBtn} !h-7 !w-7`} title="Hide the parts library" aria-label="Hide the parts library">
+              <LabIcon name="close" className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : null}
         <div className="relative">
           <LabIcon name="search" className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search parts" className={`${input} h-8 pl-8 pr-7`} aria-label="Search parts" />
@@ -189,7 +197,7 @@ export function LibraryPanel({ onAdd, readOnly, thumbs }) {
               type="button"
               onClick={() => setCat(c.id)}
               aria-pressed={cat === c.id}
-              className={`rounded-full px-2.5 py-0.5 text-[11.5px] ${cat === c.id ? "bg-slate-900 font-medium text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+              className={`rounded-full px-2.5 py-0.5 text-[11.5px] ${cat === c.id ? "bg-slate-900 font-medium text-surface" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
             >
               {c.label}
             </button>
@@ -219,7 +227,7 @@ export function LibraryPanel({ onAdd, readOnly, thumbs }) {
         {!sections.length ? <p className="px-1 py-6 text-center text-[12.5px] text-slate-500">No parts match “{q}”.</p> : null}
       </div>
       {peek ? (
-        <div role="tooltip" className="pointer-events-none fixed z-50 w-64 rounded-lg border border-slate-200 bg-white p-3 shadow-lg" style={{ left: peek.left, top: peek.top }}>
+        <div role="tooltip" className="pointer-events-none fixed z-50 w-64 rounded-lg border border-slate-200 bg-surface p-3 shadow-lg" style={{ left: peek.left, top: peek.top }}>
           <div className="flex items-start gap-3">
             <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md bg-slate-50">
               <PartPicture def={peek.def} thumbs={thumbs} size={60} />
@@ -333,7 +341,7 @@ export function PropertiesPanel({ circuit, netlist, selection, boardId, issues, 
                   type="button"
                   aria-pressed={on}
                   onClick={() => onUpdateWire(k.id, { style: t.id })}
-                  className={`rounded-md border px-2 py-1.5 text-left ${on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}
+                  className={`rounded-md border px-2 py-1.5 text-left ${on ? "border-slate-900 bg-slate-900 text-surface" : "border-slate-200 bg-surface text-slate-700 hover:border-slate-300"}`}
                 >
                   <span className="block text-[12.5px] font-medium">{t.label}</span>
                   <span className={`block text-[11px] leading-snug ${on ? "text-slate-300" : "text-slate-500"}`}>{t.hint}</span>
@@ -383,7 +391,7 @@ export function PropertiesPanel({ circuit, netlist, selection, boardId, issues, 
       <div>
         <Section>
           <div className="flex items-start gap-2.5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded border border-slate-200 bg-white">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded border border-slate-200 bg-surface">
               <PartThumb def={def} size={38} />
             </span>
             <div className="min-w-0">
@@ -440,7 +448,7 @@ export function PropertiesPanel({ circuit, netlist, selection, boardId, issues, 
                                   key={v}
                                   type="button"
                                   onClick={() => onUpdatePart(comp.id, { properties: { [p.key]: v } })}
-                                  className={`rounded border px-1.5 py-0.5 text-[11.5px] ${comp.properties[p.key] === v ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 text-slate-600 hover:border-slate-400"}`}
+                                  className={`rounded border px-1.5 py-0.5 text-[11.5px] ${comp.properties[p.key] === v ? "border-slate-900 bg-slate-900 text-surface" : "border-slate-200 text-slate-600 hover:border-slate-400"}`}
                                 >
                                   {v}
                                 </button>
@@ -576,7 +584,7 @@ export function PropertiesPanel({ circuit, netlist, selection, boardId, issues, 
   );
 }
 
-/** How to wire and the keyboard shortcuts (opened from "?" and the Help tab). */
+/** How to wire and the keyboard shortcuts (opened from the More menu). */
 export function HelpGuides() {
   return (
     <div>
@@ -584,6 +592,7 @@ export function HelpGuides() {
         <ul className="list-disc space-y-1 pl-4 text-[12px] leading-relaxed text-slate-600">
           <li>Drag a part onto the breadboard — its legs plug into the holes they land on.</li>
           <li>Click a pin or hole, then click another to run a wire. Click empty space on the way to add bends.</li>
+          <li>While you draw a wire, the pins it most likely belongs in light up.</li>
           <li>Holes in the same column (a–e, f–j) are joined; the long rails are joined along the board.</li>
           <li>Hover a pin to see everything it's connected to.</li>
           <li>In 3D, select a wire and drag one of its blue ends to plug it into another pin.</li>
@@ -593,6 +602,8 @@ export function HelpGuides() {
       <Section title="Shortcuts">
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12px]">
           {[
+            ["Ctrl K", "Find a part or an action"],
+            ["Ctrl Enter", "Start / stop"],
             ["R", "Rotate"],
             ["Del", "Delete"],
             ["Ctrl Z / Ctrl Y", "Undo / redo"],
@@ -626,7 +637,7 @@ function DescriptionField({ value, onCommit }) {
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => draft !== (value || "") && onCommit(draft)}
       placeholder="What does this project do?"
-      className="w-full resize-none rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
+      className="w-full resize-none rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
       aria-label="Project description"
     />
   );
@@ -641,7 +652,7 @@ function Empty({ text }) {
 const SEV = {
   error: { label: "Problems", dot: "bg-rose-600", row: "border-rose-200 bg-rose-50/60" },
   warning: { label: "Warnings", dot: "bg-amber-500", row: "border-amber-200 bg-amber-50/60" },
-  info: { label: "Tips", dot: "bg-slate-400", row: "border-slate-200 bg-white" }
+  info: { label: "Tips", dot: "bg-slate-400", row: "border-slate-200 bg-surface" }
 };
 
 export function ChecksPanel({ issues, onFocusIssue, hasParts, code, onConcept = null }) {
@@ -749,7 +760,7 @@ export function ConnectionsList({ circuit, netlist, onHighlight, highlighted }) 
               <button
                 type="button"
                 onClick={() => onHighlight?.(active ? null : pins)}
-                className={`w-full rounded-md border px-2.5 py-2 text-left text-[12px] ${active ? "border-amber-400 bg-amber-50" : "border-slate-200 bg-white hover:border-slate-300"}`}
+                className={`w-full rounded-md border px-2.5 py-2 text-left text-[12px] ${active ? "border-amber-400 bg-amber-50" : "border-slate-200 bg-surface hover:border-slate-300"}`}
               >
                 <span className="mb-0.5 block text-[11px] font-semibold text-slate-400">Group {n + 1}</span>
                 {[...new Set(pins.map((p) => pinText(circuit, p)))].map((t) => (

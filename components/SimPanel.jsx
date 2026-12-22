@@ -22,7 +22,7 @@ const MODE_LABEL = { input: "Input", pullup: "Input pull-up", pulldown: "Input p
 const SEV = {
   error: "border-rose-200 bg-rose-50",
   warning: "border-amber-200 bg-amber-50",
-  info: "border-slate-200 bg-white"
+  info: "border-slate-200 bg-surface"
 };
 const ERRORS = {
   "too-big": "This circuit is too large to estimate in the browser (over 300 joined points in one circuit).",
@@ -261,7 +261,7 @@ export function Control({ comp, def, value, onChange, name: shownName }) {
           <span className="text-slate-700">{name}</span>
           <span className="flex overflow-hidden rounded-md border border-slate-200">
             {["1", "2"].map((p) => (
-              <button key={p} type="button" aria-pressed={value === p} onClick={() => onChange(p)} className={`h-6 px-2 ${value === p ? "bg-slate-900 text-white" : "bg-white text-slate-600"}`}>
+              <button key={p} type="button" aria-pressed={value === p} onClick={() => onChange(p)} className={`h-6 px-2 ${value === p ? "bg-slate-900 text-surface" : "bg-surface text-slate-600"}`}>
                 Common–{p}
               </button>
             ))}
@@ -489,7 +489,7 @@ export default function SimPanel({ on, dc, sim, circuit, netlist, fromCode, run 
                         <select
                           value={mode}
                           onChange={(e) => onPinMode(ref, e.target.value)}
-                          className="h-6 w-[7.5rem] shrink-0 rounded border border-slate-200 bg-white px-1 text-[11.5px] text-slate-700"
+                          className="h-6 w-[7.5rem] shrink-0 rounded border border-slate-200 bg-surface px-1 text-[11.5px] text-slate-700"
                           aria-label={`${p.id} mode`}
                           title={meta?.inputOnly ? "Input-only pin" : undefined}
                         >
@@ -551,7 +551,7 @@ export default function SimPanel({ on, dc, sim, circuit, netlist, fromCode, run 
 export function CompileProblems({ run, onShow, onClose }) {
   const list = [...(run.errors || []), ...(run.warnings || [])];
   return (
-    <div className="flex max-h-[45%] min-h-[64px] shrink-0 flex-col border-t border-rose-200 bg-white" role="region" aria-label="Compile errors">
+    <div className="flex max-h-[45%] min-h-[64px] shrink-0 flex-col border-t border-rose-200 bg-surface" role="region" aria-label="Compile errors">
       <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-3 py-1.5">
         <span className="h-1.5 w-1.5 rounded-full bg-rose-600" />
         <span className="text-[12.5px] font-semibold text-slate-900">

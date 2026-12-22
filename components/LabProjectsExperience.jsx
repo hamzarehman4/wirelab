@@ -139,7 +139,7 @@ function ProjectCard({ project, onDuplicate, onDelete, busy }) {
   const board = getBoardProfile(project.board);
   const item = "block w-full px-3.5 py-2 text-left text-[13px] transition-colors focus-visible:bg-bench focus-visible:outline-none";
   return (
-    <article className="relative flex rounded-2xl border border-line bg-white transition-colors hover:border-[#b9c5d6]">
+    <article className="relative flex rounded-2xl border border-line bg-surface transition-colors hover:border-[#b9c5d6]">
       <Link href={`/projects/${project.id}`} className={`flex flex-1 items-start gap-4 rounded-2xl p-4 pr-12 ${focusLight}`}>
         <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-bench ring-1 ring-inset ring-line">
           <BoardThumb boardId={project.board} size={46} />
@@ -166,7 +166,7 @@ function ProjectCard({ project, onDuplicate, onDelete, busy }) {
           {busy ? <Spinner className="h-3.5 w-3.5" /> : <LabIcon name="dots" className="h-4 w-4" strokeWidth={3} />}
         </button>
         {menu ? (
-          <div className="absolute right-0 top-9 z-20 w-44 overflow-hidden rounded-xl border border-line bg-white py-1.5 shadow-[0_12px_32px_-12px_rgba(20,33,60,0.35)]">
+          <div className="absolute right-0 top-9 z-20 w-44 overflow-hidden rounded-xl border border-line bg-surface py-1.5 shadow-[0_12px_32px_-12px_rgba(20,33,60,0.35)]">
             <button type="button" onClick={() => { setMenu(false); onDuplicate(project); }} className={`${item} text-ink hover:bg-bench`}>
               Duplicate
             </button>
@@ -188,7 +188,7 @@ function ProjectCard({ project, onDuplicate, onDelete, busy }) {
 function Via({ n, state }) {
   if (state === "done") {
     return (
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-trace-ink text-white" title="Done">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-trace-ink text-surface" title="Done">
         <LabIcon name="check" className="h-4 w-4" strokeWidth={2.6} />
         <span className="sr-only">Done</span>
       </span>
@@ -238,7 +238,7 @@ function LearnSection({ projects, onToast }) {
           <p className="mt-1.5 max-w-[52ch] text-[14px] leading-relaxed text-ink-body">{current?.hint}. Each project walks you through the build and checks every step as you go.</p>
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <div className="flex gap-1 rounded-xl border border-line bg-white p-1" role="tablist" aria-label="Track">
+          <div className="flex gap-1 rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Track">
             {TRACKS.map((t) => (
               <button
                 key={t.id}
@@ -256,7 +256,7 @@ function LearnSection({ projects, onToast }) {
           </div>
           <label className="flex items-center gap-2 text-[13px] text-ink-body">
             Board
-            <select value={board} onChange={(e) => setBoard(e.target.value)} className={`h-10 rounded-xl border border-line bg-white px-2.5 text-[13px] font-medium text-ink ${focusLight}`}>
+            <select value={board} onChange={(e) => setBoard(e.target.value)} className={`h-10 rounded-xl border border-line bg-surface px-2.5 text-[13px] font-medium text-ink ${focusLight}`}>
               <option value="arduino-uno">Arduino Uno</option>
               <option value="arduino-nano">Arduino Nano</option>
             </select>
@@ -268,7 +268,7 @@ function LearnSection({ projects, onToast }) {
           const own = mine.get(g.id);
           const parts = g.parts.reduce((n, p) => n + p[1], 0);
           return (
-            <li key={g.id} className="flex flex-col bg-white p-5" data-guided-card={g.id}>
+            <li key={g.id} className="flex flex-col bg-surface p-5" data-guided-card={g.id}>
               <div className="flex items-start gap-3.5">
                 <Via n={g.n} state={own?.guide.completed ? "done" : own ? "started" : "new"} />
                 <div className="min-w-0 flex-1">
@@ -497,7 +497,7 @@ export default function LabProjectsExperience() {
 
       <main className="mx-auto w-full max-w-[1200px] px-4 pb-20 sm:px-8">
         {error ? (
-          <div className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-white p-6 text-center">
+          <div className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-surface p-6 text-center">
             <p className="text-[14.5px] leading-relaxed text-ink">{error.message}</p>
             <button type="button" onClick={() => void load()} className={`${btnLine} mt-4 h-9`}>
               Try again
@@ -534,7 +534,7 @@ export default function LabProjectsExperience() {
               {showDeleted ? "Hide recently deleted" : "Recently deleted"}
             </button>
             {showDeleted ? (
-              <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-white">
+              <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-surface">
                 <p className="border-b border-line bg-bench/60 px-5 py-2.5 text-[12.5px] text-ink-muted">Deleted projects are removed for good after 30 days.</p>
                 {!deleted ? (
                   <p className="px-5 py-4 text-[13.5px] text-ink-muted">Loading…</p>

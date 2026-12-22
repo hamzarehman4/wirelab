@@ -34,6 +34,10 @@ Most of `lib/` is plain JavaScript that runs in both the browser and the server.
 | `lib/upload/` | Upload to a real Uno or Nano, and the guard that refuses other boards |
 | `lib/learn/` | Guided projects, their checks and concept cards |
 | `lib/templates.js` | Starter projects and code snippets |
+| `components/LabWorkspace.jsx` | The project screen: the bench fills the window, the panels float on it; `insets` tells the views what is covered |
+| `components/CommandPalette.jsx`, `lib/search.js` | The Ctrl / ⌘ K search |
+| `lib/suggestPins.js` | The pins lit up while a wire is drawn |
+| `lib/theme.js`, `app/globals.css` | Light and dark: every themed colour is a CSS variable |
 | `components/three/` | The 3D bench; models are drawn in code, nothing is downloaded |
 | `db/migrations/` | SQL files, applied once each in name order by `scripts/migrate.mjs` |
 | `services/compile/` | Sketch → HEX, isolated in its own container |

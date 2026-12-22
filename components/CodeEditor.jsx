@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FILE_NAME_RE, LAB_LIMITS } from "../lib/constants";
 import { CODE_SNIPPETS } from "../lib/templates";
+import { useTheme } from "./useTheme";
 import { LabIcon, Modal, btn, btnPrimary, iconBtn, input } from "./labUi";
 
 /**
@@ -25,6 +26,7 @@ export function loadMonaco() {
         new Promise((_, reject) => setTimeout(() => reject(new Error("Editor took too long to load")), 20000))
       ]);
       registerArduino(monaco);
+      defineThemes(monaco);
       return monaco;
     })().catch((e) => {
       monacoPromise = null;
@@ -33,6 +35,55 @@ export function loadMonaco() {
   }
   return monacoPromise;
 }
+
+/** The editor in WireLab's colours (Monaco wants plain hex, so these repeat app/globals.css). */
+function defineThemes(monaco) {
+  monaco.editor.defineTheme("wirelab-light", {
+    base: "vs",
+    inherit: true,
+    rules: [
+      { token: "comment", foreground: "5b6880" },
+      { token: "keyword", foreground: "1d4ed8" },
+      { token: "number", foreground: "0f766e" },
+      { token: "string", foreground: "a14a07" }
+    ],
+    colors: {
+      "editor.background": "#ffffff",
+      "editor.foreground": "#14213c",
+      "editorLineNumber.foreground": "#7f8ca3",
+      "editorLineNumber.activeForeground": "#14213c",
+      "editor.lineHighlightBackground": "#f3f6fa",
+      "editor.lineHighlightBorder": "#00000000"
+    }
+  });
+  monaco.editor.defineTheme("wirelab-dark", {
+    base: "vs-dark",
+    inherit: true,
+    rules: [
+      { token: "comment", foreground: "8ea0bd" },
+      { token: "keyword", foreground: "7cc7ff" },
+      { token: "number", foreground: "7fe3c4" },
+      { token: "string", foreground: "f2b880" }
+    ],
+    colors: {
+      "editor.background": "#13203a",
+      "editor.foreground": "#e4ebf5",
+      "editorLineNumber.foreground": "#7185a6",
+      "editorLineNumber.activeForeground": "#eef3f9",
+      "editor.lineHighlightBackground": "#1a2a49",
+      "editor.lineHighlightBorder": "#00000000",
+      "editorWidget.background": "#182744",
+      "editorWidget.border": "#2a3b5c",
+      "diffEditor.removedLineBackground": "#ff6b8a1f",
+      "diffEditor.removedTextBackground": "#ff6b8a33",
+      "diffEditor.insertedLineBackground": "#34d3991a",
+      "diffEditor.insertedTextBackground": "#34d39933",
+      "diffEditor.diagonalFill": "#2a3b5c80"
+    }
+  });
+}
+
+const themeName = () => (document.documentElement.dataset.theme === "dark" ? "wirelab-dark" : "wirelab-light");
 
 const ARDUINO_API = [
   ["pinMode", "pinMode(${1:pin}, ${2|OUTPUT,INPUT,INPUT_PULLUP|});", "Set a pin as input or output"],
@@ -123,6 +174,11 @@ export default function CodeEditor({ projectId, files, activeFile, onActiveFileC
   const [newName, setNewName] = useState("");
   const [snippetOpen, setSnippetOpen] = useState(false);
 
+  const { dark } = useTheme();
+  useEffect(() => {
+    if (state === "ready") monacoRef.current?.editor.setTheme(dark ? "wirelab-dark" : "wirelab-light"); // every open editor at once
+  }, [dark, state]);
+
   const current = files.find((f) => f.name === activeFile) || files[0];
 
   const uriFor = useCallback((monaco, name) => monaco.Uri.parse(`inmemory://lab/${projectId}/${encodeURIComponent(name)}`), [projectId]);
@@ -156,7 +212,7 @@ export default function CodeEditor({ projectId, files, activeFile, onActiveFileC
         for (const f of filesRef.current) ensureModel(monaco, f);
         editorRef.current = monaco.editor.create(hostRef.current, {
           model: first ? modelsRef.current.get(first.name) : null,
-          theme: "vs",
+          theme: themeName(),
           fontSize: 13,
           minimap: { enabled: false },
           automaticLayout: true,
@@ -301,7 +357,7 @@ export default function CodeEditor({ projectId, files, activeFile, onActiveFileC
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white">
+    <div className="flex h-full min-h-0 flex-col bg-surface">
       <div className="flex shrink-0 items-center gap-1 border-b border-slate-200 px-2">
         <div className="flex min-w-0 flex-1 items-center overflow-x-auto" role="tablist" aria-label="Files">
           {files.map((f) => {
@@ -346,7 +402,7 @@ export default function CodeEditor({ projectId, files, activeFile, onActiveFileC
             Insert snippet
           </button>
           {snippetOpen ? (
-            <div className="absolute right-16 top-8 z-30 max-h-80 w-60 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg" onMouseLeave={() => setSnippetOpen(false)}>
+            <div className="absolute right-16 top-8 z-30 max-h-80 w-60 overflow-y-auto rounded-lg border border-slate-200 bg-surface py-1 shadow-lg" onMouseLeave={() => setSnippetOpen(false)}>
               {CODE_SNIPPETS.map((s, i) => (
                 <div key={s.id}>
                   {s.group && CODE_SNIPPETS[i - 1]?.group !== s.group ? <div className="mt-1 border-t border-slate-100 px-3 pb-0.5 pt-1.5 text-[11.5px] font-medium text-slate-500">Parts</div> : null}
@@ -390,16 +446,13 @@ export default function CodeEditor({ projectId, files, activeFile, onActiveFileC
               value={current.content}
               onChange={(e) => onChange(current.name, e.target.value)}
               spellCheck={false}
-              className="min-h-0 flex-1 resize-none bg-white p-3 font-mono text-[13px] leading-relaxed text-slate-900 focus:outline-none"
+              className="min-h-0 flex-1 resize-none bg-surface p-3 font-mono text-[13px] leading-relaxed text-slate-900 focus:outline-none"
               aria-label={`Contents of ${current.name}`}
             />
           </div>
         ) : null}
       </div>
 
-      <p className="shrink-0 border-t border-slate-100 px-3 py-1 text-[11px] text-slate-500">
-        Start runs your sketch on screen. Upload writes it to a real Uno or Nano over USB (Chrome or Edge).
-      </p>
     </div>
   );
 }
@@ -419,6 +472,7 @@ export function CodeDiffModal({ fileName, original, modified, isNew, onApply, on
         const lang = languageFor(fileName);
         models = [monaco.editor.createModel(original, lang), monaco.editor.createModel(modified, lang)];
         editor = monaco.editor.createDiffEditor(hostRef.current, {
+          theme: themeName(),
           readOnly: true,
           automaticLayout: true,
           renderSideBySide: true,

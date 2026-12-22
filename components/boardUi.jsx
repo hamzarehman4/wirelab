@@ -17,7 +17,7 @@ export const btnCyan = `inline-flex items-center justify-center gap-2 rounded-lg
 export const btnGhost = `inline-flex items-center justify-center gap-2 rounded-lg border border-white/15 px-3.5 text-[13.5px] font-medium text-silk transition-colors hover:border-white/30 hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-50 ${focusDark}`;
 /** On the bench. */
 export const btnInk = `inline-flex items-center justify-center gap-2 rounded-lg bg-mask px-3.5 text-[13px] font-semibold text-silk transition-colors hover:bg-[#22345a] disabled:cursor-not-allowed disabled:opacity-50 ${focusLight}`;
-export const btnLine = `inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-white px-3.5 text-[13px] font-medium text-ink transition-colors hover:border-[#c3cddb] disabled:cursor-not-allowed disabled:opacity-50 ${focusLight}`;
+export const btnLine = `inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3.5 text-[13px] font-medium text-ink transition-colors hover:border-[#c3cddb] disabled:cursor-not-allowed disabled:opacity-50 ${focusLight}`;
 export { focusDark, focusLight };
 
 /** The top bar on the board band: mark, Projects | Parts library, the page's own actions. */

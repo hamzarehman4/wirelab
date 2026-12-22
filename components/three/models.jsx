@@ -450,7 +450,12 @@ function Lamp3D({ f, top, level }) {
       <mesh position={[f.x, top + 1.4, f.y]} material={lens} castShadow>
         <sphereGeometry args={[f.r * 0.9, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
       </mesh>
-      {mats ? <sprite position={[f.x, top + 2.6, f.y]} scale={[f.r * 4, f.r * 4, 1]} material={mats.halo} renderOrder={6} userData={{ glow: level }} /> : null}
+      {mats ? <sprite position={[f.x, top + 2.6, f.y]} scale={[f.r * 5, f.r * 5, 1]} material={mats.halo} renderOrder={6} userData={{ glow: level }} /> : null}
+      {mats ? (
+        <mesh position={[f.x, top + 0.05, f.y]} rotation={[-Math.PI / 2, 0, 0]} material={mats.pool} renderOrder={5}>
+          <planeGeometry args={[f.r * 9, f.r * 9]} />
+        </mesh>
+      ) : null}
     </group>
   );
 }

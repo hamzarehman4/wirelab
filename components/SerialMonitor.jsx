@@ -250,7 +250,7 @@ export default function SerialMonitor({ defaultBaud, bufferRef, visible, onNotic
   const fmt = (t) => new Date(t).toLocaleTimeString([], { hour12: false }) + "." + String(t % 1000).padStart(3, "0");
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white">
+    <div className="flex h-full min-h-0 flex-col bg-surface">
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 px-2 py-1.5">
         {virtualOn ? (
           <span className="flex h-7 items-center gap-1.5 text-[12px] font-medium text-slate-700" data-serial-virtual>
@@ -271,7 +271,7 @@ export default function SerialMonitor({ defaultBaud, bufferRef, visible, onNotic
         )}
         <label className={`${virtualOn ? "hidden" : "flex"} items-center gap-1 text-[12px] text-slate-600`}>
           Baud
-          <select value={baud} onChange={(e) => setBaud(Number(e.target.value))} disabled={status !== "idle"} className="h-7 rounded-md border border-slate-200 bg-white px-1.5 text-[12px] disabled:opacity-60">
+          <select value={baud} onChange={(e) => setBaud(Number(e.target.value))} disabled={status !== "idle"} className="h-7 rounded-md border border-slate-200 bg-surface px-1.5 text-[12px] disabled:opacity-60">
             {BAUDS.map((b) => (
               <option key={b} value={b}>
                 {b}
@@ -313,7 +313,7 @@ export default function SerialMonitor({ defaultBaud, bufferRef, visible, onNotic
       </div>
       <form onSubmit={send} className="flex shrink-0 items-center gap-2 border-t border-slate-200 px-2 py-1.5">
         <input value={outgoing} onChange={(e) => setOutgoing(e.target.value)} disabled={status !== "open" && !virtualOn} placeholder={status === "open" || virtualOn ? "Send to the board…" : "Connect to send"} className={`${input} h-7 font-mono text-[12px]`} aria-label="Text to send" />
-        <select value={ending} onChange={(e) => setEnding(e.target.value)} className="h-7 rounded-md border border-slate-200 bg-white px-1.5 text-[12px]" aria-label="Line ending">
+        <select value={ending} onChange={(e) => setEnding(e.target.value)} className="h-7 rounded-md border border-slate-200 bg-surface px-1.5 text-[12px]" aria-label="Line ending">
           {ENDINGS.map((x) => (
             <option key={x.id} value={x.id}>
               {x.label}

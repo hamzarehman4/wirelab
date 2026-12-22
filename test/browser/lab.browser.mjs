@@ -14,6 +14,8 @@ import test, { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { chromium } from "playwright-core";
+import { getComponentDef } from "../../lib/components.js";
+import { pinWorld } from "../../lib/geometry.js";
 import { migrate } from "../../scripts/migrate.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -181,10 +183,64 @@ test("the Lab in a browser", { timeout: 150_000 }, async (t) => {
       await parts.context().close();
       const p = await create({ board: "arduino-uno" });
       const page = await open(`/projects/${p.id}`);
-      await page.getByRole("tab", { name: "Help" }).click();
+      await page.getByRole("tab", { name: "Assistant" }).click();
       await page.locator("[data-assistant-setup]").waitFor();
       await page.goto(`${URL_}/projects/00000000-0000-4000-8000-000000000001`);
       await page.getByText("This project doesn't exist or was deleted.").waitFor();
+      await page.context().close();
+    },
+    "search adds a part, and wiring it lights up the pins that fit": async () => {
+      const p = await create({ name: "Search", board: "arduino-uno", starter: "blink" });
+      const page = await open(`/projects/${p.id}`);
+      await page.locator('[data-part]').first().waitFor();
+      await page.keyboard.press("Control+k");
+      await page.keyboard.type("ultrasonic");
+      await page.locator("[data-palette] [role=option]").first().waitFor();
+      const [res] = await Promise.all([page.waitForResponse((r) => r.request().method() === "PATCH" && r.ok()), page.keyboard.press("Enter")]);
+      assert.ok(res.ok());
+      const { project } = await api(`/projects/${p.id}`);
+      const sonar = project.circuit.components.find((c) => c.type === "hc-sr04");
+      assert.ok(sonar, "the sensor is on the bench and saved");
+      await page.keyboard.press("0"); // everything in view
+      await page.waitForTimeout(400);
+      const at = async (part, pin) => {
+        const def = getComponentDef(part.type);
+        const w = pinWorld(def, def.pinById.get(pin), project.circuit.layout.components[part.id]);
+        return page.locator('svg[aria-label="Circuit canvas"] > g').evaluate((g, q) => {
+          const o = new DOMPoint(q.x, q.y).matrixTransform(g.getScreenCTM());
+          return { x: o.x, y: o.y };
+        }, w);
+      };
+      const from = await at(sonar, "VCC");
+      await page.mouse.click(from.x, from.y);
+      const uno = project.circuit.components.find((c) => c.type === "arduino-uno");
+      await page.locator("[data-suggested]").first().waitFor();
+      assert.deepEqual(await page.locator("[data-suggested]").evaluateAll((els) => els.map((e) => e.getAttribute("data-suggested"))), [`${uno.id}.5V`]);
+      await shot(page, "pin-hints");
+      const to = await at(uno, "5V");
+      await Promise.all([page.waitForResponse((r) => r.request().method() === "PATCH" && r.ok()), page.mouse.click(to.x, to.y)]);
+      const wires = (await api(`/projects/${p.id}`)).project.circuit.connections.map((c) => [c.from, c.to].sort().join(" "));
+      assert.ok(wires.includes([`${sonar.id}.VCC`, `${uno.id}.5V`].sort().join(" ")), wires.join());
+      await page.context().close();
+    },
+    "the theme can be changed and is kept": async () => {
+      const p = await create({ name: "Night", board: "arduino-uno", starter: "blink" });
+      const page = await open(`/projects/${p.id}`);
+      const theme = () => page.evaluate(() => document.documentElement.dataset.theme || "light");
+      await page.locator("[data-more-menu]").click();
+      await page.locator("[data-theme-choice]").getByRole("button", { name: "Dark" }).click();
+      assert.equal(await theme(), "dark");
+      await page.goto(`${URL_}/parts`);
+      assert.equal(await theme(), "dark");
+      await page.context().close();
+    },
+    "a phone-sized window shows the whole top bar": async () => {
+      const p = await create({ name: "Small", board: "arduino-uno", starter: "blink" });
+      const page = await open(`/projects/${p.id}`);
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.locator('[data-run-button="run"]').waitFor();
+      const box = await page.locator("[data-workspace-bar]").evaluate((b) => ({ need: b.scrollWidth, have: b.clientWidth }));
+      assert.ok(box.need <= box.have, `needs ${box.need}px of ${box.have}px`);
       await page.context().close();
     },
     "the 3D bench draws": async () => {

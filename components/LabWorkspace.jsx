@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Component, Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { DEFAULT_BOARD_ID, LAB_BOARDS, getBoardProfile, isPausedBoard } from "../lib/boards";
-import { LAB_LIMITS, PITCH, WIRE_COLORS, WIRE_COLOR_IDS, WIRE_STYLES, WIRE_STYLE_IDS } from "../lib/constants";
+import { DEFAULT_BOARD_ID, getBoardProfile, isPausedBoard } from "../lib/boards";
+import { LAB_LIMITS, PITCH, WIRE_COLOR_IDS, WIRE_STYLE_IDS } from "../lib/constants";
 import { getComponentDef } from "../lib/components";
 import { worldBox } from "../lib/geometry";
 import { buildNetlist } from "../lib/netlist";
@@ -31,18 +31,21 @@ import AssistantPanel from "./AssistantPanel";
 import CircuitCanvas from "./CircuitCanvas";
 import CodeEditor, { CodeDiffModal } from "./CodeEditor";
 import { ChecksPanel, HelpGuides, LibraryPanel, PropertiesPanel, useLabThumbs } from "./LabPanels";
-import { LEVELS, useLevel } from "./useLevel";
+import { useLevel } from "./useLevel";
 import { partName } from "../lib/names";
 import SerialMonitor from "./SerialMonitor";
 import SerialPlotter from "./SerialPlotter";
 import SimPanel, { CompileProblems, Control as PartControl } from "./SimPanel";
 import { useRun } from "./useRun";
 import { useUpload } from "./useUpload";
+import { setTheme } from "./useTheme";
 import { ConceptCard, GuideTab } from "./GuidePanel";
 import BuildSheet from "./BuildSheet";
 import SchematicView from "./SchematicView";
 import LabTour from "./LabTour";
-import { LabMark } from "./LabMark";
+import BenchControls, { benchCard } from "./BenchControls";
+import CommandPalette from "./CommandPalette";
+import WorkspaceBar from "./WorkspaceBar";
 import { getGuided, nextGuided } from "../lib/learn/index";
 import { runDevices } from "../lib/avr/devices/wiring";
 import { labFetch } from "./labApi";
@@ -71,18 +74,25 @@ class BenchBoundary extends Component {
 const HISTORY_LIMIT = 100;
 const SAVE_DELAY_MS = 1200;
 const LAYOUT_KEY = "electronic-lab-layout";
+const WIDE = 1360; // from here the side panel starts open
+const NARROW = 900; // below this a panel covers the bench instead of sharing it
+const GAP = 10; // around the floating panels
+const STRIP = 44; // a closed side panel: its icons
 let clipboard = null; // copied parts, shared between projects in this tab
 
 const typingTarget = (t) => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.closest?.(".monaco-editor"));
 
-function Splitter({ direction, onDrag, label }) {
+/** Drag a floating panel's edge to resize it. `edge` is the side of the panel it sits on. */
+function EdgeHandle({ edge, onDrag, label }) {
   const start = useRef(null);
+  const across = edge !== "top";
+  const place = { left: "-left-2 inset-y-3 w-2", right: "-right-2 inset-y-3 w-2", top: "-top-2 inset-x-3 h-2" }[edge];
   return (
     <div
       role="separator"
-      aria-orientation={direction === "x" ? "vertical" : "horizontal"}
+      aria-orientation={across ? "vertical" : "horizontal"}
       aria-label={label}
-      className={`shrink-0 bg-slate-200 transition-colors hover:bg-slate-400 ${direction === "x" ? "w-1 cursor-col-resize" : "h-1 cursor-row-resize"}`}
+      className={`absolute z-10 rounded-full transition-colors hover:bg-accent/50 ${place} ${across ? "cursor-col-resize" : "cursor-row-resize"}`}
       onPointerDown={(e) => {
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -90,7 +100,7 @@ function Splitter({ direction, onDrag, label }) {
       }}
       onPointerMove={(e) => {
         if (!start.current) return;
-        const d = direction === "x" ? e.clientX - start.current.x : e.clientY - start.current.y;
+        const d = across ? e.clientX - start.current.x : e.clientY - start.current.y;
         start.current = { x: e.clientX, y: e.clientY };
         onDrag(d);
       }}
@@ -101,28 +111,11 @@ function Splitter({ direction, onDrag, label }) {
   );
 }
 
-function SaveStatus({ state, error, onRetry }) {
-  const map = {
-    saved: { text: "Saved", cls: "text-slate-500" },
-    dirty: { text: "Unsaved changes", cls: "text-slate-500" },
-    saving: { text: "Saving…", cls: "text-slate-500" },
-    offline: { text: "Offline — will retry", cls: "text-amber-700" },
-    error: { text: "Not saved", cls: "text-rose-700" },
-    conflict: { text: "Not saved — changed elsewhere", cls: "text-rose-700" }
-  };
-  const s = map[state] || map.saved;
-  return (
-    <span className={`flex shrink-0 items-center gap-1.5 text-[12px] ${s.cls}`} title={error || undefined} aria-live="polite">
-      {state === "saving" ? <Spinner className="h-3 w-3" /> : state === "saved" ? <LabIcon name="check" className="h-3.5 w-3.5 text-emerald-600" /> : null}
-      {s.text}
-      {state === "error" ? (
-        <button type="button" onClick={onRetry} className="font-semibold underline underline-offset-2">
-          Retry
-        </button>
-      ) : null}
-    </span>
-  );
-}
+const tabClass = (on) =>
+  `flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${on ? "bg-slate-100 font-semibold text-slate-900" : "text-slate-500 hover:text-slate-900"}`;
+
+const stripBtn =
+  "relative flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 function VersionsDialog({ projectId, flushSave, getRevision, onRestored, onClose }) {
   const [versions, setVersions] = useState(null);
@@ -213,66 +206,12 @@ function VersionsDialog({ projectId, flushSave, getRevision, onRestored, onClose
   );
 }
 
-/**
- * Wire colour and type on the bench. With a wire selected it edits that wire; otherwise it sets what
- * the next wires will be ("Auto" colours by what they join: black ground, red supply).
- */
-function WireTray({ prefs, onPrefs, wire, onEditWire }) {
-  const color = wire ? wire.color : prefs.color;
-  const style = wire ? wire.style || "jumper" : prefs.style;
-  const set = (patch) => (wire ? onEditWire(wire.id, patch) : onPrefs(patch));
-  return (
-    <div className="absolute bottom-8 left-2 z-10 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[12px]" role="group" aria-label={wire ? "Selected wire" : "New wires"}>
-      <span className="font-medium text-slate-700">{wire ? "Selected wire" : "New wires"}</span>
-      <span className="flex items-center gap-1">
-        {!wire ? (
-          <button
-            type="button"
-            aria-pressed={color === "auto"}
-            onClick={() => set({ color: "auto" })}
-            title="Pick colours for me: black for ground, red for supply, others for signals"
-            className={`h-6 rounded-full px-2 text-[11.5px] ${color === "auto" ? "bg-slate-900 font-medium text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-          >
-            Auto
-          </button>
-        ) : null}
-        {WIRE_COLORS.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            aria-label={`${c.label} wire`}
-            aria-pressed={color === c.id}
-            title={c.label}
-            onClick={() => set({ color: c.id })}
-            className={`h-5 w-5 rounded-full ${color === c.id ? "ring-2 ring-slate-900 ring-offset-1" : "ring-1 ring-slate-300 hover:ring-slate-500"}`}
-            style={{ background: c.hex }}
-          />
-        ))}
-      </span>
-      <span className="h-4 w-px bg-slate-200" />
-      <span className="flex overflow-hidden rounded-md border border-slate-200">
-        {WIRE_STYLES.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            aria-pressed={style === t.id}
-            title={t.hint}
-            onClick={() => set({ style: t.id })}
-            className={`px-2 py-0.5 ${style === t.id ? "bg-slate-900 font-medium text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </span>
-    </div>
-  );
-}
-
 const reasonLabel = (r) => (r === "auto" ? "Automatic" : r === "before-restore" ? "Before restoring" : "Saved version");
 
 function loadLayout() {
-  const base = { library: true, libraryW: 264, right: 340, dock: true, dockH: 260, rightTab: "inspect", dockTab: "code", view: "3d", wire: { color: "auto", style: "jumper" } };
-  if (typeof window === "undefined") return base;
+  const fixed = { library: true, libraryW: 236, right: 330, rightOpen: true, dock: true, dockH: 260, rightTab: "inspect", dockTab: "code", view: "3d", wire: { color: "auto", style: "jumper" } };
+  if (typeof window === "undefined") return fixed;
+  const base = { ...fixed, rightOpen: window.innerWidth >= WIDE };
   try {
     const saved = JSON.parse(window.localStorage.getItem(LAYOUT_KEY) || "{}");
     const merged = { ...base, ...saved };
@@ -281,8 +220,8 @@ function loadLayout() {
     if (!WIRE_STYLE_IDS.includes(merged.wire.style)) merged.wire = { ...merged.wire, style: "jumper" };
     if (!(merged.libraryW >= 200 && merged.libraryW <= 460)) merged.libraryW = base.libraryW;
     // Side tabs before the 3-tab panel: Properties/Connections → Inspector, Checks/Simulate → Run, Assistant → Help.
-    merged.rightTab = { properties: "inspect", connections: "inspect", checks: "run", simulate: "run", assistant: "help" }[merged.rightTab] || merged.rightTab;
-    if (!["guide", "inspect", "run", "help"].includes(merged.rightTab)) merged.rightTab = "inspect";
+    merged.rightTab = { properties: "inspect", connections: "inspect", checks: "run", simulate: "run", help: "assistant" }[merged.rightTab] || merged.rightTab;
+    if (!["guide", "inspect", "run", "assistant"].includes(merged.rightTab)) merged.rightTab = "inspect";
     // The schematic is read-only: reopen on the bench.
     if (merged.view === "schematic") merged.view = "3d";
     if (window.innerWidth < 1100 && saved.library === undefined) merged.library = false;
@@ -311,7 +250,9 @@ export default function LabWorkspace({ projectId }) {
   const [conflictRevision, setConflictRevision] = useState(null);
   const [layout, setLayout] = useState(loadLayout);
   const [level, setLevel] = useLevel();
-  const [startMenu, setStartMenu] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [question, setQuestion] = useState(null); // asked from the search box: { text, n }
+  const [winW, setWinW] = useState(() => (typeof window === "undefined" ? 1440 : window.innerWidth));
   const [helpOpen, setHelpOpen] = useState(false);
   const [webgl] = useState(hasWebGL);
   const schematic = layout.view === "schematic";
@@ -753,17 +694,6 @@ export default function LabWorkspace({ projectId }) {
   // One Start: run the sketch where the board can (Uno, Nano); otherwise check the circuit.
   const canRun = !runApi.unavailable;
   const startMain = () => (canRun ? void runApi.start() : startSim());
-  useEffect(() => {
-    if (!startMenu) return;
-    const close = (e) => !e.target.closest?.("[data-start-group]") && setStartMenu(false);
-    const esc = (e) => e.key === "Escape" && setStartMenu(false);
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [startMenu]);
   // The Checks pill opens the Run panel at the wiring checks.
   const openChecks = () => {
     setLayout((l) => ({ ...l, rightOpen: true, rightTab: "run" }));
@@ -773,8 +703,17 @@ export default function LabWorkspace({ projectId }) {
   useEffect(() => {
     if (!running) return;
     setSim((s) => (s.on ? s : { ...s, on: true, pins: seedPins(), fromCode: true }));
-    // A guided project keeps the Guide open: its "Try it" step is watching the run.
-    setLayout((l) => ({ ...l, rightOpen: true, rightTab: l.rightTab === "guide" && guide ? "guide" : "run", ...(codeLink.scan?.serial ? { dock: true, dockTab: l.dockTab === "plot" ? "plot" : "serial" } : {}) }));
+    // A guided project keeps the Guide open: its "Try it" step is watching the run. Someone who cleared
+    // the bench wants to watch the circuit, and on a phone the side panel would cover it.
+    setLayout((l) => {
+      if (!l.library && !l.dock && !l.rightOpen) return l;
+      return {
+        ...l,
+        rightOpen: l.rightOpen || window.innerWidth >= NARROW,
+        rightTab: l.rightTab === "guide" && guide ? "guide" : "run",
+        ...(codeLink.scan?.serial ? { dock: true, dockTab: l.dockTab === "plot" ? "plot" : "serial" } : {})
+      };
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running]);
 
@@ -859,7 +798,66 @@ export default function LabWorkspace({ projectId }) {
     setHighlight(issue.pins?.length ? issue.pins : null);
   };
 
+  /* ── search (Ctrl / ⌘ K) ── */
+  const actions = useMemo(() => {
+    const show = (patch) => setLayout((l) => ({ ...l, ...patch }));
+    return [
+      running || sim.on || runBusy
+        ? { id: "stop", label: "Stop", icon: "stop", keywords: "halt end", run: () => runRef.current.stop() }
+        : { id: "start", label: "Start", text: "Compile the sketch and run the circuit", icon: "play", keywords: "run simulate play", run: () => runRef.current.start() },
+      { id: "ask", label: "Open the assistant", icon: "sparkle", keywords: "ai chat help ask", run: () => show({ rightOpen: true, rightTab: "assistant" }) },
+      { id: "code", label: "Show the code", icon: "code", keywords: "sketch editor", run: () => show({ dock: true, dockTab: "code" }) },
+      { id: "serial", label: "Show the Serial Monitor", icon: "chat", keywords: "print output console", run: () => show({ dock: true, dockTab: "serial" }) },
+      { id: "plot", label: "Show the Serial Plotter", icon: "sliders", keywords: "graph chart", run: () => show({ dock: true, dockTab: "plot" }) },
+      { id: "checks", label: "Check my wiring", icon: "check", keywords: "problems errors warnings", run: () => runRef.current.checks() },
+      ...(webgl ? [{ id: "v3", label: "3D view", icon: "target", keywords: "bench look", run: () => show({ view: "3d" }) }] : []),
+      { id: "v2", label: "2D view", icon: "target", keywords: "bench flat", run: () => show({ view: "2d" }) },
+      { id: "vs", label: "Schematic view", icon: "target", keywords: "diagram", run: () => show({ view: "schematic" }) },
+      { id: "fit", label: "Fit everything in view", icon: "fit", keywords: "zoom centre center", run: () => canvasRef.current?.fitView() },
+      { id: "focus", label: "Clear the bench of panels", text: "Hide the parts, code and side panels", icon: "panelRight", keywords: "focus full screen hide", run: () => show({ library: false, dock: false, rightOpen: false }) },
+      { id: "panels", label: "Show all panels", icon: "panelLeft", keywords: "parts code inspector", run: () => show({ library: true, dock: true, rightOpen: true }) },
+      { id: "write", label: "Write a sketch from the circuit", icon: "file", keywords: "generate code from wiring", run: () => runRef.current.write() },
+      { id: "sheet", label: "Build it for real", text: "Parts list and wiring table to print", icon: "print", keywords: "print", run: () => setSheetOpen(true) },
+      { id: "versions", label: "Versions", icon: "history", keywords: "restore save history", run: () => setVersionsOpen(true) },
+      { id: "help", label: "How to wire, and shortcuts", icon: "book", keywords: "keyboard keys", run: () => setHelpOpen(true) },
+      { id: "light", label: "Light theme", icon: "sun", keywords: "appearance colour", run: () => setTheme("light") },
+      { id: "dark", label: "Dark theme", icon: "sun", keywords: "appearance colour night", run: () => setTheme("dark") }
+    ];
+  }, [running, sim.on, runBusy, webgl]);
+  const runRef = useRef({});
+  runRef.current = { start: startMain, stop: stopSim, checks: openChecks, write: writeFromCircuit, toggle: () => (runBusy || sim.on ? stopSim() : canRun || live.current.circuit.components.length ? startMain() : undefined) };
+  const askFromSearch = useCallback((text) => {
+    setLayout((l) => ({ ...l, rightOpen: true, rightTab: "assistant" }));
+    setQuestion({ text, n: Date.now() });
+  }, []);
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
+
+  useEffect(() => {
+    const onResize = () => setWinW(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
   /* ── keyboard ── */
+  // These two work while typing in the editor too, so they listen ahead of it.
+  useEffect(() => {
+    if (load.status !== "ready") return undefined;
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || document.querySelector("[role=dialog]:not([data-lab-tour])")) return;
+      if (e.key === "k" || e.key === "K") {
+        e.preventDefault();
+        e.stopPropagation();
+        setSearchOpen(true);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        e.stopPropagation();
+        runRef.current.toggle();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [load.status]);
+
   useEffect(() => {
     if (load.status !== "ready") return undefined;
     const onKey = (e) => {
@@ -967,7 +965,19 @@ export default function LabWorkspace({ projectId }) {
 
   const h = historyRef.current;
   const boardProfile = getBoardProfile(board);
+  // The bench fills the window and the panels float over it; `insets` is what they cover, so the views
+  // can centre the circuit in the part you can see.
+  const narrow = winW < NARROW;
+  const rightOpen = layout.rightOpen !== false;
+  const showPanel = (side) => setLayout((l) => ({ ...l, ...(side === "library" ? { library: true, ...(narrow ? { rightOpen: false } : {}) } : { rightOpen: true, rightTab: side, ...(narrow ? { library: false } : {}) }) }));
+  const insets = {
+    top: GAP,
+    left: GAP + (layout.library && !narrow ? layout.libraryW + GAP : STRIP + GAP),
+    right: GAP + (rightOpen && !narrow ? layout.right + GAP : STRIP + GAP),
+    bottom: GAP + (layout.dock ? layout.dockH : 38) + GAP
+  };
   const canvasProps = {
+    insets,
     circuit,
     netlist,
     selection,
@@ -1000,215 +1010,57 @@ export default function LabWorkspace({ projectId }) {
   const runWarn = warnCount + codeWarn + simWarn;
   const rightTab = layout.rightTab === "guide" && !guided ? "inspect" : layout.rightTab;
   const tabs = [
-    ...(guided ? [{ id: "guide", label: "Guide" }] : []),
-    { id: "inspect", label: "Inspector" },
-    { id: "run", label: "Run", badge: runErr || runWarn, tone: runErr ? "bg-rose-600" : "bg-amber-500" },
-    { id: "help", label: "Help" }
+    ...(guided ? [{ id: "guide", label: "Guide", icon: "book" }] : []),
+    { id: "inspect", label: "Inspector", icon: "sliders" },
+    { id: "run", label: "Run", icon: "bolt", badge: runErr || runWarn, tone: runErr ? "bg-rose-600" : "bg-amber-500" },
+    { id: "assistant", label: "Assistant", icon: "sparkle" }
   ];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-white">
-      {/* Toolbar */}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-200 px-2 py-1.5">
-        <a
-          href="/"
-          onClick={leave}
-          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg pl-1 pr-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-          title="All projects"
-          aria-label="Back to all projects"
-        >
-          <LabIcon name="back" />
-          <LabMark size={20} />
-        </a>
-        <input
-          value={nameDraft}
-          onChange={(e) => setNameDraft(e.target.value)}
-          onBlur={commitName}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-            if (e.key === "Escape") {
-              setNameDraft(name);
-              e.currentTarget.blur();
-            }
-          }}
-          maxLength={LAB_LIMITS.nameLength}
-          className="h-8 w-48 min-w-0 rounded-md border border-transparent bg-white px-2 text-[14px] font-semibold text-slate-900 hover:border-slate-200 focus:border-slate-400 focus:outline-none lg:w-64"
-          aria-label="Project name"
-        />
-        <select value={board} onChange={(e) => changeBoard(e.target.value)} className="h-8 rounded-md border border-slate-200 bg-white px-2 text-[12.5px] text-slate-700" aria-label="Target board" title="The board your code is written for">
-          {LAB_BOARDS.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-          {isPausedBoard(board) ? (
-            <option value={board} disabled>
-              {getBoardProfile(board)?.name} (paused)
-            </option>
-          ) : null}
-        </select>
-        <SaveStatus state={saveState} error={saveError} onRetry={() => void saveNow()} />
-        <button
-          type="button"
-          onClick={openChecks}
-          className={`flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium ring-1 ${
-            errorCount ? "bg-rose-50 text-rose-700 ring-rose-200" : warnCount ? "bg-amber-50 text-amber-800 ring-amber-200" : "bg-emerald-50 text-emerald-700 ring-emerald-200"
-          }`}
-          title="Open the wiring checks in the Run panel"
-        >
-          <span className={`h-1.5 w-1.5 rounded-full ${errorCount ? "bg-rose-600" : warnCount ? "bg-amber-500" : "bg-emerald-600"}`} />
-          {errorCount
-            ? `${errorCount} problem${errorCount === 1 ? "" : "s"}`
-            : warnCount
-              ? `${warnCount} warning${warnCount === 1 ? "" : "s"}`
-              : "Wiring looks OK"}
-        </button>
-
-        <div className="ml-auto flex items-center gap-0.5">
-          <button type="button" className={iconBtn} onClick={undo} disabled={!h.past.length} title={h.past.length ? `Undo ${h.past[h.past.length - 1].label} (Ctrl Z)` : "Undo (Ctrl Z)"} aria-label="Undo">
-            <LabIcon name="undo" />
-          </button>
-          <button type="button" className={iconBtn} onClick={redo} disabled={!h.future.length} title="Redo (Ctrl Y)" aria-label="Redo">
-            <LabIcon name="redo" />
-          </button>
-          {/* Rotate / delete / zoom have shortcuts (R, Del, + − 0) and the part's own buttons; on narrow screens they step aside. */}
-          <span className="hidden items-center gap-0.5 xl:flex">
-          <span className="mx-1 h-5 w-px bg-slate-200" />
-          <button type="button" className={iconBtn} onClick={() => rotate(selection.parts)} disabled={!selection.parts.length} title="Rotate (R)" aria-label="Rotate selection">
-            <LabIcon name="rotate" />
-          </button>
-          <button type="button" className={iconBtn} onClick={() => remove(selection)} disabled={!selection.parts.length && !selection.wire} title="Delete (Del)" aria-label="Delete selection">
-            <LabIcon name="trash" />
-          </button>
-          </span>
-          <span className="mx-1 h-5 w-px bg-slate-200" />
-          <div className="mr-1 flex overflow-hidden rounded-md border border-slate-200 text-[12px]" role="group" aria-label="Bench view">
-            {[
-              ["3d", "3D"],
-              ["2d", "2D"],
-              ["schematic", "Schematic"]
-            ].map(([id, label]) => {
-              const on = id === "schematic" ? schematic : id === "3d" ? view3d : !view3d && !schematic;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={on}
-                  disabled={id === "3d" && !webgl}
-                  title={id === "3d" ? (webgl ? "3D bench: real parts you can look around" : "3D needs WebGL, which this browser has turned off") : id === "2d" ? "2D breadboard view" : "Schematic: the circuit as a diagram, drawn from your wiring (read-only)"}
-                  onClick={() => setLayout((l) => ({ ...l, view: id }))}
-                  className={`h-7 px-2.5 ${on ? "bg-slate-900 font-semibold text-white" : "bg-white text-slate-600 hover:bg-slate-50"} disabled:cursor-not-allowed disabled:opacity-40`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-          <span className="hidden items-center gap-0.5 lg:flex">
-          <button type="button" className={iconBtn} onClick={() => canvasRef.current?.zoomBy(1 / 1.2)} title="Zoom out (−)" aria-label="Zoom out">
-            <LabIcon name="minus" />
-          </button>
-          <button type="button" className={iconBtn} onClick={() => canvasRef.current?.zoomBy(1.2)} title="Zoom in (+)" aria-label="Zoom in">
-            <LabIcon name="plus" />
-          </button>
-          <button type="button" className={iconBtn} onClick={() => canvasRef.current?.fitView()} title="Fit to screen (0)" aria-label="Fit to screen">
-            <LabIcon name="fit" />
-          </button>
-          </span>
-          <span className="mx-1 h-5 w-px bg-slate-200" />
-          <button type="button" className={`${btn} h-8`} onClick={() => setVersionsOpen(true)} title="Saved versions" aria-label="Versions">
-            <LabIcon name="history" className="h-3.5 w-3.5" />
-            <span className="hidden lg:inline">Versions</span>
-          </button>
-          <span className="mx-1 h-5 w-px bg-slate-200" />
-          <button type="button" className={`${iconBtn} ${layout.library ? "text-slate-900" : ""}`} onClick={() => setLayout((l) => ({ ...l, library: !l.library }))} title="Parts library" aria-label="Toggle parts library" aria-pressed={layout.library}>
-            <LabIcon name="panelLeft" />
-          </button>
-          <button type="button" className={`${iconBtn} ${layout.dock ? "text-slate-900" : ""}`} onClick={() => setLayout((l) => ({ ...l, dock: !l.dock }))} title="Code and Serial Monitor" aria-label="Toggle code panel" aria-pressed={layout.dock}>
-            <LabIcon name="panelBottom" />
-          </button>
-          <button type="button" className={`${iconBtn} ${layout.rightOpen !== false ? "text-slate-900" : ""}`} onClick={() => setLayout((l) => ({ ...l, rightOpen: l.rightOpen === false }))} title="Side panel" aria-label="Toggle side panel" aria-pressed={layout.rightOpen !== false}>
-            <LabIcon name="panelRight" />
-          </button>
-          <button type="button" className={`${iconBtn} text-[13px] font-semibold`} onClick={() => setHelpOpen(true)} title="How to wire and keyboard shortcuts" aria-label="How to wire and keyboard shortcuts" data-help-button>
-            ?
-          </button>
-          <span className="mx-1 h-5 w-px bg-slate-200" />
-          {uploading ? (
-            <button type="button" onClick={uploadApi.cancel} className={`${btnPrimary} h-8`} data-upload-button="uploading" title={`${uploadApi.state.detail || "Uploading"} — click to cancel`}>
-              <Spinner className="h-3.5 w-3.5" />
-              Uploading {uploadApi.state.percent || 0}%
-            </button>
-          ) : runBusy || sim.on ? (
-            <button type="button" onClick={stopSim} className={`${btnPrimary} h-8`} data-run-button={runBusy && !running ? "compiling" : "stop"} title={running ? "Stop the sketch" : runBusy ? "Cancel" : "Stop checking the circuit"}>
-              {runBusy && !running ? <Spinner className="h-3.5 w-3.5" /> : <LabIcon name="stop" className="h-3.5 w-3.5" />}
-              {runBusy && !running ? "Compiling…" : "Stop"}
-            </button>
-          ) : (
-            <div className="relative flex" data-start-group>
-              <button
-                type="button"
-                onClick={startMain}
-                disabled={!canRun && !circuit.components.length}
-                className={`${btnPrimary} h-8 rounded-r-none`}
-                data-run-button={canRun ? "run" : "check"}
-                title={canRun ? "Compile your sketch and run it on a virtual board: LEDs light, buttons work, Serial prints" : `Check the circuit: which LEDs light, what each pin reads. ${runApi.unavailable}`}
-              >
-                <LabIcon name="play" className="h-3.5 w-3.5" />
-                Start
-              </button>
-              <button type="button" onClick={() => setStartMenu((o) => !o)} className={`${btnPrimary} h-8 rounded-l-none border-l border-slate-700 px-1.5`} aria-label="More ways to start" aria-expanded={startMenu} aria-haspopup="menu" data-start-more>
-                <LabIcon name="chevronDown" className="h-3.5 w-3.5" />
-              </button>
-              {startMenu ? (
-                <div role="menu" className="absolute right-0 top-9 z-40 w-64 rounded-lg border border-slate-200 bg-white p-1 shadow-lg" onKeyDown={(e) => e.key === "Escape" && setStartMenu(false)}>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={!canRun}
-                    onClick={() => {
-                      setStartMenu(false);
-                      void runApi.start();
-                    }}
-                    className="block w-full rounded-md px-2.5 py-1.5 text-left hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                    data-start-option="run"
-                  >
-                    <span className="block text-[12.5px] font-medium text-slate-900">Run the sketch</span>
-                    <span className="block text-[11.5px] leading-snug text-slate-500">{canRun ? `On a virtual ${runApi.boardName || "board"}, with the circuit` : runApi.unavailable}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={!circuit.components.length}
-                    onClick={() => {
-                      setStartMenu(false);
-                      startSim();
-                    }}
-                    className="block w-full rounded-md px-2.5 py-1.5 text-left hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                    data-start-option="check"
-                  >
-                    <span className="block text-[12.5px] font-medium text-slate-900">Check circuit only</span>
-                    <span className="block text-[11.5px] leading-snug text-slate-500">Estimate voltages without running the code</span>
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          )}
-          {!uploading ? (
-            <button
-              type="button"
-              onClick={() => void uploadApi.start()}
-              disabled={Boolean(uploadApi.unavailable) || runBusy}
-              className={`${btn} ml-1 h-8`}
-              data-upload-button="upload"
-              title={uploadApi.unavailable || `Compile your sketch and write it to an ${uploadApi.boardName} plugged into this computer with USB`}
-            >
-              <LabIcon name="upload" className="h-3.5 w-3.5" />
-              Upload
-            </button>
-          ) : null}
-        </div>
-      </div>
+    <div className="flex min-h-0 flex-1 flex-col bg-surface" data-workspace>
+      <WorkspaceBar
+        name={name}
+        nameDraft={nameDraft}
+        onNameDraft={setNameDraft}
+        onCommitName={commitName}
+        onLeave={leave}
+        board={board}
+        onBoard={changeBoard}
+        save={{ state: saveState, error: saveError, onRetry: () => void saveNow() }}
+        checks={{ errors: errorCount, warnings: warnCount, onOpen: openChecks }}
+        view={schematic ? "schematic" : view3d ? "3d" : "2d"}
+        webgl={webgl}
+        onView={(view) => setLayout((l) => ({ ...l, view }))}
+        history={{ undo, redo, past: h.past.length ? h.past[h.past.length - 1].label : "", future: h.future.length > 0 }}
+        onVersions={() => setVersionsOpen(true)}
+        onSearch={() => setSearchOpen(true)}
+        onBuildSheet={() => setSheetOpen(true)}
+        onHelp={() => setHelpOpen(true)}
+        level={level}
+        onLevel={setLevel}
+        run={{
+          canRun,
+          why: runApi.unavailable,
+          hasParts: circuit.components.length > 0,
+          boardName: runApi.boardName || "board",
+          running,
+          busy: runBusy,
+          simOn: sim.on,
+          onStart: startMain,
+          onStop: stopSim,
+          onRun: () => void runApi.start(),
+          onCheck: startSim,
+          uploading,
+          uploadPercent: uploadApi.state.percent,
+          uploadDetail: uploadApi.state.detail,
+          onCancelUpload: uploadApi.cancel
+        }}
+        upload={{
+          onStart: () => void uploadApi.start(),
+          disabled: Boolean(uploadApi.unavailable) || runBusy,
+          title: uploadApi.unavailable || `Compile your sketch and write it to an ${uploadApi.boardName} plugged into this computer with USB`
+        }}
+      />
 
       {isPausedBoard(board) ? (
         <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-200 bg-slate-50 px-3 py-2 text-[13px] text-slate-700" data-paused-board>
@@ -1220,7 +1072,7 @@ export default function LabWorkspace({ projectId }) {
           </button>
         </div>
       ) : null}
-            {saveState === "conflict" ? (
+      {saveState === "conflict" ? (
         <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-rose-200 bg-rose-50 px-3 py-2 text-[13px] text-rose-900">
           <span>This project was changed in another tab or window, so your recent changes here aren't saved yet.</span>
           <span className="ml-auto flex gap-2">
@@ -1258,104 +1110,129 @@ export default function LabWorkspace({ projectId }) {
         </div>
       ) : null}
 
-      <div className="flex min-h-0 flex-1">
-        {layout.library ? (
-          <>
-            <aside className="flex shrink-0 flex-col bg-white" style={{ width: layout.libraryW }} aria-label="Parts library">
-              <LibraryPanel onAdd={(type) => addPart(type)} thumbs={thumbs} />
-            </aside>
-            <Splitter direction="x" label="Resize parts library" onDrag={(d) => setLayout((l) => ({ ...l, libraryW: Math.min(Math.max(l.libraryW + d, 200), 460) }))} />
-          </>
-        ) : null}
-
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div className="relative min-h-0 flex-1" data-bench-area>
-            {schematic ? (
-              <SchematicView
-                ref={canvasRef}
-                circuit={circuit}
-                netlist={netlist}
-                selection={selection}
-                onSelect={(id, add) => setSelection((sel) => (!id ? { parts: [], wire: null } : { parts: add ? (sel.parts.includes(id) ? sel.parts.filter((x) => x !== id) : [...sel.parts, id]) : [id], wire: null }))}
-              />
-            ) : view3d ? (
-              <BenchBoundary
-                key="3d"
-                onFail={() => {
-                  setLayout((l) => ({ ...l, view: "2d" }));
-                  notice("The 3D bench couldn't start in this browser, so the 2D view is shown.", "warning");
-                }}
+      <div className="relative min-h-0 flex-1 overflow-hidden bg-slate-200" data-bench-area>
+        <div className="absolute inset-0">
+          {schematic ? (
+            <SchematicView
+              ref={canvasRef}
+              insets={insets}
+              circuit={circuit}
+              netlist={netlist}
+              selection={selection}
+              onSelect={(id, add) => setSelection((sel) => (!id ? { parts: [], wire: null } : { parts: add ? (sel.parts.includes(id) ? sel.parts.filter((x) => x !== id) : [...sel.parts, id]) : [id], wire: null }))}
+            />
+          ) : view3d ? (
+            <BenchBoundary
+              key="3d"
+              onFail={() => {
+                setLayout((l) => ({ ...l, view: "2d" }));
+                notice("The 3D bench couldn't start in this browser, so the 2D view is shown.", "warning");
+              }}
+            >
+              <Suspense
+                fallback={
+                  <div className="flex h-full items-center justify-center gap-2 bg-bench text-[13px] text-slate-500">
+                    <Spinner /> Loading 3D bench…
+                  </div>
+                }
               >
-                <Suspense
-                  fallback={
-                    <div className="flex h-full items-center justify-center gap-2 bg-[#e9edf2] text-[13px] text-slate-500">
-                      <Spinner /> Loading 3D bench…
-                    </div>
-                  }
-                >
-                  <Scene3D ref={canvasRef} {...canvasProps} />
-                </Suspense>
-              </BenchBoundary>
-            ) : (
-              <CircuitCanvas ref={canvasRef} {...canvasProps} />
-            )}
-            {benchControl ? (
-              <div className="absolute bottom-3 right-3 z-20 w-64 rounded-lg border border-slate-200 bg-white p-3 shadow-sm" data-bench-control={benchControl.comp.id}>
-                <div className="mb-2 flex items-baseline justify-between gap-2">
-                  <span className="truncate text-[12.5px] font-semibold text-slate-900">{partName(circuit, benchControl.comp)}</span>
-                  <span className="shrink-0 text-[11px] text-slate-400">{running ? "the sketch reads it live" : "set it here"}</span>
-                </div>
-                <PartControl
-                  name={partName(circuit, benchControl.comp)}
-                  comp={benchControl.comp}
-                  def={benchControl.def}
-                  value={sim.parts[benchControl.comp.id] ?? defaultControl(benchControl.def.type)}
-                  onChange={(v) => setSim((s) => ({ ...s, parts: { ...s.parts, [benchControl.comp.id]: v } }))}
-                />
-              </div>
-            ) : null}
-            {schematic ? null : <WireTray
+                <Scene3D ref={canvasRef} {...canvasProps} />
+              </Suspense>
+            </BenchBoundary>
+          ) : (
+            <CircuitCanvas ref={canvasRef} {...canvasProps} />
+          )}
+        </div>
+
+        {/* What sits on the bench itself, between the panels. */}
+        <div className="pointer-events-none absolute z-10" style={insets} data-bench-safe>
+          <div className="absolute bottom-0 left-0 max-w-full">
+            <BenchControls
+              showWires={!schematic}
               prefs={layout.wire}
               onPrefs={(patch) => setLayout((l) => ({ ...l, wire: { ...l.wire, ...patch } }))}
-              wire={selection.wire && circuit.layout.wires[selection.wire] ? { id: selection.wire, ...circuit.layout.wires[selection.wire] } : null}
+              wire={!schematic && selection.wire && circuit.layout.wires[selection.wire] ? { id: selection.wire, ...circuit.layout.wires[selection.wire] } : null}
               onEditWire={(id, patch) => commit(updateWire(live.current.circuit, id, patch), patch.style ? "Wire type" : "Wire colour")}
-            />}
+              onZoom={(f) => canvasRef.current?.zoomBy(f)}
+              onFit={() => canvasRef.current?.fitView()}
+            />
           </div>
-          {layout.dock ? (
-            <Splitter direction="y" label="Resize code panel" onDrag={(d) => setLayout((l) => ({ ...l, dockH: Math.min(Math.max(l.dockH - d, 140), Math.round(window.innerHeight * 0.7)) }))} />
-          ) : null}
-          <div className={`${layout.dock ? "flex" : "hidden"} shrink-0 flex-col border-t border-slate-200`} style={{ height: layout.dockH }}>
-            <div className="flex shrink-0 items-center gap-1 border-b border-slate-200 bg-slate-50 px-2" role="tablist">
-              {[
-                ["code", "Code"],
-                ["serial", "Serial Monitor"],
-                ["plot", "Serial Plotter"]
-              ].map(([id, text]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={layout.dockTab === id}
-                  onClick={() => setLayout((l) => ({ ...l, dockTab: id }))}
-                  className={`border-b-2 px-2.5 py-1.5 text-[12.5px] ${layout.dockTab === id ? "border-slate-900 font-semibold text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`}
-                >
-                  {text}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={writeFromCircuit}
-                className="ml-auto flex h-6 items-center gap-1 rounded px-2 text-[12px] text-slate-600 hover:bg-white hover:text-slate-900"
-                title="Write a starting sketch from the wired pins (you review it before anything changes)"
-              >
-                <LabIcon name="file" className="h-3.5 w-3.5" />
-                From circuit
-              </button>
-              <span className="text-[11.5px] text-slate-400">{boardProfile?.name}</span>
+          {benchControl ? (
+            <div className={`pointer-events-auto absolute bottom-0 right-0 z-20 w-64 p-3 ${benchCard}`} data-bench-control={benchControl.comp.id}>
+              <div className="mb-2 flex items-baseline justify-between gap-2">
+                <span className="truncate text-[12.5px] font-semibold text-slate-900">{partName(circuit, benchControl.comp)}</span>
+                <span className="shrink-0 text-[11px] text-slate-400">{running ? "the sketch reads it live" : "set it here"}</span>
+              </div>
+              <PartControl
+                name={partName(circuit, benchControl.comp)}
+                comp={benchControl.comp}
+                def={benchControl.def}
+                value={sim.parts[benchControl.comp.id] ?? defaultControl(benchControl.def.type)}
+                onChange={(v) => setSim((s) => ({ ...s, parts: { ...s.parts, [benchControl.comp.id]: v } }))}
+              />
             </div>
-            <div className="relative min-h-0 flex-1">
-              <div className={`absolute inset-0 flex flex-col ${layout.dockTab === "code" ? "" : "invisible"}`}>
-                <div className="relative min-h-0 flex-1">
+          ) : null}
+        </div>
+
+        {/* Parts */}
+        {layout.library ? (
+          <aside className={`absolute z-20 flex flex-col ${benchCard}`} style={{ left: GAP, top: GAP, bottom: GAP, width: layout.libraryW, maxWidth: `calc(100% - ${GAP * 2}px)` }} aria-label="Parts library">
+            <LibraryPanel onAdd={(type) => addPart(type)} thumbs={thumbs} onClose={() => setLayout((l) => ({ ...l, library: false }))} />
+            <EdgeHandle edge="right" label="Resize parts library" onDrag={(d) => setLayout((l) => ({ ...l, libraryW: Math.min(Math.max(l.libraryW + d, 200), 460) }))} />
+          </aside>
+        ) : (
+          <div className={`absolute z-20 flex flex-col p-1 ${benchCard}`} style={{ left: GAP, top: GAP, width: STRIP }}>
+            <button type="button" onClick={() => showPanel("library")} className={stripBtn} title="Parts library" aria-label="Open the parts library">
+              <LabIcon name="plus" />
+            </button>
+          </div>
+        )}
+
+        {/* Code and Serial */}
+        <section
+          className={`absolute z-10 flex flex-col ${benchCard}`}
+          style={{ left: narrow ? GAP : insets.left, right: narrow ? GAP : insets.right, bottom: GAP, height: layout.dock ? layout.dockH : 38 }}
+          aria-label="Code and Serial"
+        >
+          {layout.dock ? <EdgeHandle edge="top" label="Resize code panel" onDrag={(d) => setLayout((l) => ({ ...l, dockH: Math.min(Math.max(l.dockH - d, 140), Math.round(window.innerHeight * 0.7)) }))} /> : null}
+          <div className={`flex h-[38px] shrink-0 items-center gap-0.5 px-1.5 ${layout.dock ? "border-b border-slate-200" : ""}`} role="tablist" aria-label="Code and Serial">
+            {[
+              ["code", "", "Code"],
+              ["serial", "Serial ", "Monitor"],
+              ["plot", "Serial ", "Plotter"]
+            ].map(([id, first, text]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-label={first + text}
+                aria-selected={layout.dock && layout.dockTab === id}
+                onClick={() => setLayout((l) => ({ ...l, dock: true, dockTab: id }))}
+                className={tabClass(layout.dock && layout.dockTab === id)}
+              >
+                <span>
+                  <span className="max-sm:hidden">{first}</span>
+                  {text}
+                </span>
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-label="From circuit"
+              onClick={writeFromCircuit}
+              className={`${tabClass(false)} ml-auto`}
+              title="Write a starting sketch from the wired pins (you review it before anything changes)"
+            >
+              <LabIcon name="file" className="h-3.5 w-3.5" />
+              <span className="max-sm:hidden">From circuit</span>
+            </button>
+            <button type="button" onClick={() => setLayout((l) => ({ ...l, dock: !l.dock }))} className={`${iconBtn} !h-7 !w-7`} title={layout.dock ? "Hide the code panel" : "Show the code panel"} aria-label={layout.dock ? "Hide the code panel" : "Show the code panel"} aria-expanded={layout.dock}>
+              <LabIcon name={layout.dock ? "chevronDown" : "chevronUp"} />
+            </button>
+          </div>
+          <div className={`relative min-h-0 flex-1 overflow-hidden rounded-b-xl ${layout.dock ? "" : "hidden"}`}>
+            <div className={`absolute inset-0 flex flex-col ${layout.dockTab === "code" ? "" : "invisible"}`}>
+              <div className="relative min-h-0 flex-1">
                 <CodeEditor
                   projectId={projectId}
                   files={files}
@@ -1368,159 +1245,151 @@ export default function LabWorkspace({ projectId }) {
                   reveal={reveal}
                   markers={runApi.markers}
                 />
-                </div>
-                {runApi.run.status === "failed" ? <CompileProblems run={runApi.run} onShow={showInCode} onClose={runApi.dismiss} /> : null}
               </div>
-              <div className={`absolute inset-0 ${layout.dockTab === "serial" ? "" : "invisible"}`}>
-                <SerialMonitor
-                  defaultBaud={boardProfile?.serial.defaultBaud}
-                  bufferRef={serialBufferRef}
-                  visible={layout.dock && layout.dockTab === "serial"}
-                  onNotice={notice}
-                  virtual={{ active: running, baud: runApi.run.baud ?? null, boardName: boardProfile?.name || "board", subscribe: runApi.serial.subscribe, send: runApi.serial.send }}
-                  controlRef={monitorRef}
-                  onLines={serialFeed.emit}
-                />
-              </div>
-              <div className={`absolute inset-0 ${layout.dockTab === "plot" ? "" : "invisible"}`}>
-                <SerialPlotter feed={serialFeed} />
-              </div>
+              {runApi.run.status === "failed" ? <CompileProblems run={runApi.run} onShow={showInCode} onClose={runApi.dismiss} /> : null}
+            </div>
+            <div className={`absolute inset-0 ${layout.dockTab === "serial" ? "" : "invisible"}`}>
+              <SerialMonitor
+                defaultBaud={boardProfile?.serial.defaultBaud}
+                bufferRef={serialBufferRef}
+                visible={layout.dock && layout.dockTab === "serial"}
+                onNotice={notice}
+                virtual={{ active: running, baud: runApi.run.baud ?? null, boardName: boardProfile?.name || "board", subscribe: runApi.serial.subscribe, send: runApi.serial.send }}
+                controlRef={monitorRef}
+                onLines={serialFeed.emit}
+              />
+            </div>
+            <div className={`absolute inset-0 ${layout.dockTab === "plot" ? "" : "invisible"}`}>
+              <SerialPlotter feed={serialFeed} />
             </div>
           </div>
-        </div>
+        </section>
 
-        {layout.rightOpen !== false ? (
-          <>
-            <Splitter direction="x" label="Resize side panel" onDrag={(d) => setLayout((l) => ({ ...l, right: Math.min(Math.max(l.right - d, 280), 620) }))} />
-            <aside className="flex shrink-0 flex-col bg-white" style={{ width: layout.right }} aria-label="Side panel">
-              <div className="flex shrink-0 items-center border-b border-slate-200 px-1" role="tablist">
-                {tabs.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={rightTab === t.id}
-                    onClick={() => setLayout((l) => ({ ...l, rightTab: t.id }))}
-                    className={`flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-[12.5px] ${rightTab === t.id ? "border-slate-900 font-semibold text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`}
-                  >
-                    {t.label}
-                    {t.badge ? <span className={`rounded-full px-1.5 text-[10.5px] font-semibold text-white ${t.tone}`}>{t.badge}</span> : null}
-                  </button>
-                ))}
-                <select value={level} onChange={(e) => setLevel(e.target.value)} className="ml-auto mr-1 h-7 rounded-md border border-slate-200 bg-white px-1.5 text-[12px] text-slate-600" aria-label="Your level" title={LEVELS.find((l) => l.id === level)?.hint} data-level-select>
-                  {LEVELS.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.label}
-                    </option>
-                  ))}
-                </select>
+        {/* Side panel. It stays mounted while closed: a guide keeps checking and an answer keeps arriving. */}
+        {rightOpen ? null : (
+          <div className={`absolute z-20 flex flex-col gap-1 p-1 ${benchCard}`} style={{ right: GAP, top: GAP, width: STRIP }} role="group" aria-label="Side panel">
+            {tabs.map((t) => (
+              <button key={t.id} type="button" onClick={() => showPanel(t.id)} className={stripBtn} title={t.label} aria-label={t.label}>
+                <LabIcon name={t.icon} />
+                {t.badge ? <span className={`absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white ${t.tone}`}>{t.badge}</span> : null}
+              </button>
+            ))}
+          </div>
+        )}
+        <aside className={`absolute z-20 flex-col ${rightOpen ? "flex" : "hidden"} ${benchCard}`} style={{ right: GAP, top: GAP, bottom: GAP, width: layout.right, maxWidth: `calc(100% - ${GAP * 2}px)` }} aria-label="Side panel">
+          <EdgeHandle edge="left" label="Resize side panel" onDrag={(d) => setLayout((l) => ({ ...l, right: Math.min(Math.max(l.right - d, 280), 620) }))} />
+          <div className="flex h-[42px] shrink-0 items-center gap-0.5 border-b border-slate-200 px-1.5" role="tablist" aria-label="Side panel">
+            {tabs.map((t) => (
+              <button key={t.id} type="button" role="tab" aria-selected={rightTab === t.id} onClick={() => setLayout((l) => ({ ...l, rightTab: t.id }))} className={`${tabClass(rightTab === t.id)} !px-2`}>
+                {t.label}
+                {t.badge ? <span className={`rounded-full px-1.5 text-[10.5px] font-semibold text-white ${t.tone}`}>{t.badge}</span> : null}
+              </button>
+            ))}
+            <button type="button" onClick={() => setLayout((l) => ({ ...l, rightOpen: false }))} className={`${iconBtn} ml-auto !h-7 !w-7`} title="Hide the side panel" aria-label="Hide the side panel">
+              <LabIcon name="close" className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="relative min-h-0 flex-1 overflow-hidden rounded-b-xl">
+            {guided ? (
+              <div className={`absolute inset-0 overflow-y-auto ${rightTab === "guide" ? "" : "hidden"}`} data-pane="guide">
+                <GuideTab
+                  project={guided}
+                  guide={guide}
+                  onGuide={setGuide}
+                  board={boardProfile}
+                  circuit={circuit}
+                  netlist={netlist}
+                  codeLink={codeLink}
+                  files={codeFiles}
+                  dc={dc}
+                  controls={sim.parts}
+                  running={running}
+                  runLaunch={runApi.run.launch ?? null}
+                  serialSubscribe={runApi.serial.subscribe}
+                  run={{ status: runApi.run.status, canRun, why: runApi.unavailable, onStart: () => void runApi.start() }}
+                  next={nextProject}
+                  onUseCode={applyGuidedCode}
+                  onShowMe={showGuideHint}
+                  onConcept={setConcept}
+                  onBuildSheet={() => setSheetOpen(true)}
+                  onNext={() => void startNext()}
+                  nextBusy={nextBusy}
+                />
               </div>
-              <div className="relative min-h-0 flex-1">
-                {guided ? (
-                  <div className={`absolute inset-0 overflow-y-auto ${rightTab === "guide" ? "" : "hidden"}`} data-pane="guide">
-                    <GuideTab
-                      project={guided}
-                      guide={guide}
-                      onGuide={setGuide}
-                      board={boardProfile}
-                      circuit={circuit}
-                      netlist={netlist}
-                      codeLink={codeLink}
-                      files={codeFiles}
-                      dc={dc}
-                      controls={sim.parts}
-                      running={running}
-                      runLaunch={runApi.run.launch ?? null}
-                      serialSubscribe={runApi.serial.subscribe}
-                      run={{ status: runApi.run.status, canRun, why: runApi.unavailable, onStart: () => void runApi.start() }}
-                      next={nextProject}
-                      onUseCode={applyGuidedCode}
-                      onShowMe={showGuideHint}
-                      onConcept={setConcept}
-                      onBuildSheet={() => setSheetOpen(true)}
-                      onNext={() => void startNext()}
-                      nextBusy={nextBusy}
-                    />
-                  </div>
-                ) : null}
-                <div className={`absolute inset-0 overflow-y-auto ${rightTab === "inspect" ? "" : "hidden"}`} data-pane="inspect">
-                  <PropertiesPanel
-                    circuit={circuit}
-                    netlist={netlist}
-                    selection={selection}
-                    boardId={board}
-                    issues={issues}
-                    project={{ description }}
-                    level={level}
-                    highlighted={highlight}
-                    onHighlight={setHighlight}
-                    onUpdatePart={(id, patch) => commit(updateComponent(live.current.circuit, id, patch), `Edit ${id}`)}
-                    onUpdateWire={(id, patch) => commit(updateWire(live.current.circuit, id, patch), patch.style ? "Wire type" : "Wire colour")}
-                    onDelete={remove}
-                    onRotate={rotate}
-                    onDescription={setDescription}
-                    onBuildSheet={() => setSheetOpen(true)}
-                  />
-                </div>
-                <div className={`absolute inset-0 overflow-y-auto ${rightTab === "run" ? "" : "hidden"}`} data-pane="run">
-                  <SimPanel
-                    on={sim.on}
-                    dc={dc}
-                    sim={simInputs}
-                    run={running ? { ...runApi.run, waves: runApi.waves } : null}
-                    devices={runDevs}
-                    codeIssues={codeLink.issues}
-                    level={level}
-                    start={{ canRun, why: runApi.unavailable, boardName: runApi.boardName || boardProfile?.name || "board", onRun: () => void runApi.start() }}
-                    onShowCode={showInCode}
-                    onFixCode={fixCode}
-                    circuit={circuit}
-                    netlist={netlist}
-                    fromCode={sim.fromCode}
-                    onStart={startSim}
-                    onStop={stopSim}
-                    onPinMode={(ref, mode) => setSim((s) => ({ ...s, pins: { ...s.pins, [ref]: mode } }))}
-                    onControl={(id, value) => setSim((s) => ({ ...s, parts: { ...s.parts, [id]: value } }))}
-                    onResetFromCode={() => {
-                      const pins = seedPins();
-                      setSim((s) => ({ ...s, pins, fromCode: Object.keys(pins).length > 0 }));
-                    }}
-                    onFocusIssue={onFocusIssue}
-                    onConcept={setConcept}
-                  />
-                  <section data-wiring-checks>
-                    <h3 className="px-3 pt-3 text-[12px] font-semibold text-slate-600">Wiring checks</h3>
-                    <ChecksPanel
-                      issues={issues}
-                      onFocusIssue={onFocusIssue}
-                      hasParts={circuit.components.length > 0}
-                      onConcept={setConcept}
-                      code={sim.on ? null : { issues: codeLink.issues, hasBoard: Boolean(codeLink.boardInst), boardName: boardProfile?.name, onShow: showInCode, onFix: fixCode, onWrite: writeFromCircuit }}
-                    />
-                  </section>
-                </div>
-                <div className={`absolute inset-0 flex flex-col ${rightTab === "help" ? "" : "hidden"}`} data-pane="help">
-                  <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-3 py-2 text-[12px] text-slate-500">
-                    <span>Guides:</span>
-                    <button type="button" onClick={() => setHelpOpen(true)} className="font-medium text-slate-700 underline-offset-2 hover:text-slate-900 hover:underline">
-                      How to wire and shortcuts
-                    </button>
-                  </div>
-                  <AssistantPanel
-                    projectId={projectId}
-                    selection={selection}
-                    activeFile={activeFile}
-                    serialBufferRef={serialBufferRef}
-                    flushSave={saveNow}
-                    onApplyCircuit={applyAssistantCircuit}
-                    onReviewCode={reviewCode}
-                  />
-                </div>
-              </div>
-            </aside>
-          </>
-        ) : null}
+            ) : null}
+            <div className={`absolute inset-0 overflow-y-auto ${rightTab === "inspect" ? "" : "hidden"}`} data-pane="inspect">
+              <PropertiesPanel
+                circuit={circuit}
+                netlist={netlist}
+                selection={selection}
+                boardId={board}
+                issues={issues}
+                project={{ description }}
+                level={level}
+                highlighted={highlight}
+                onHighlight={setHighlight}
+                onUpdatePart={(id, patch) => commit(updateComponent(live.current.circuit, id, patch), `Edit ${id}`)}
+                onUpdateWire={(id, patch) => commit(updateWire(live.current.circuit, id, patch), patch.style ? "Wire type" : "Wire colour")}
+                onDelete={remove}
+                onRotate={rotate}
+                onDescription={setDescription}
+                onBuildSheet={() => setSheetOpen(true)}
+              />
+            </div>
+            <div className={`absolute inset-0 overflow-y-auto ${rightTab === "run" ? "" : "hidden"}`} data-pane="run">
+              <SimPanel
+                on={sim.on}
+                dc={dc}
+                sim={simInputs}
+                run={running ? { ...runApi.run, waves: runApi.waves } : null}
+                devices={runDevs}
+                codeIssues={codeLink.issues}
+                level={level}
+                start={{ canRun, why: runApi.unavailable, boardName: runApi.boardName || boardProfile?.name || "board", onRun: () => void runApi.start() }}
+                onShowCode={showInCode}
+                onFixCode={fixCode}
+                circuit={circuit}
+                netlist={netlist}
+                fromCode={sim.fromCode}
+                onStart={startSim}
+                onStop={stopSim}
+                onPinMode={(ref, mode) => setSim((s) => ({ ...s, pins: { ...s.pins, [ref]: mode } }))}
+                onControl={(id, value) => setSim((s) => ({ ...s, parts: { ...s.parts, [id]: value } }))}
+                onResetFromCode={() => {
+                  const pins = seedPins();
+                  setSim((s) => ({ ...s, pins, fromCode: Object.keys(pins).length > 0 }));
+                }}
+                onFocusIssue={onFocusIssue}
+                onConcept={setConcept}
+              />
+              <section data-wiring-checks>
+                <h3 className="px-3 pt-3 text-[12px] font-semibold text-slate-600">Wiring checks</h3>
+                <ChecksPanel
+                  issues={issues}
+                  onFocusIssue={onFocusIssue}
+                  hasParts={circuit.components.length > 0}
+                  onConcept={setConcept}
+                  code={sim.on ? null : { issues: codeLink.issues, hasBoard: Boolean(codeLink.boardInst), boardName: boardProfile?.name, onShow: showInCode, onFix: fixCode, onWrite: writeFromCircuit }}
+                />
+              </section>
+            </div>
+            <div className={`absolute inset-0 flex flex-col ${rightTab === "assistant" ? "" : "hidden"}`} data-pane="assistant">
+              <AssistantPanel
+                question={question}
+                projectId={projectId}
+                selection={selection}
+                activeFile={activeFile}
+                serialBufferRef={serialBufferRef}
+                flushSave={saveNow}
+                onApplyCircuit={applyAssistantCircuit}
+                onReviewCode={reviewCode}
+              />
+            </div>
+          </div>
+        </aside>
       </div>
+
+      {searchOpen ? <CommandPalette actions={actions} onAdd={addPart} onAsk={askFromSearch} onClose={closeSearch} thumbs={thumbs} /> : null}
 
       {versionsOpen ? (
         <VersionsDialog

@@ -207,7 +207,7 @@ export default function SerialPlotter({ feed }) {
                     title={off ? `Show ${label}` : `Hide ${label}`}
                     data-plot-series={label}
                   >
-                    <span className="h-0.5 w-3.5 rounded-full" style={{ background: off ? "#cbd5e1" : PLOT_COLORS[s.slot] }} />
+                    <span className="h-0.5 w-3.5 rounded-full" style={{ background: off ? "rgb(var(--slate-300))" : PLOT_COLORS[s.slot] }} />
                     <span>{label}</span>
                     <span className="tabular-nums text-slate-500">{v === null ? "—" : fmt(v)}</span>
                   </button>
@@ -220,7 +220,7 @@ export default function SerialPlotter({ feed }) {
         )}
         <label className="flex items-center gap-1 text-[12px] text-slate-500">
           Points
-          <select value={win} onChange={(e) => setWin(Number(e.target.value))} className="h-6 rounded border border-slate-200 bg-white px-1 text-[12px] text-slate-700" aria-label="Points shown">
+          <select value={win} onChange={(e) => setWin(Number(e.target.value))} className="h-6 rounded border border-slate-200 bg-surface px-1 text-[12px] text-slate-700" aria-label="Points shown">
             {WINDOWS.map((w) => (
               <option key={w} value={w}>
                 {w}
@@ -240,14 +240,14 @@ export default function SerialPlotter({ feed }) {
           <svg width={W} height={H} className="absolute inset-0" onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img" aria-label={`Serial plot of ${d.order.join(", ")}`}>
             {ticks.map((t) => (
               <g key={t}>
-                <line x1={pad.l} x2={W - pad.r} y1={yOf(t)} y2={yOf(t)} stroke="#eef2f6" strokeWidth={1} />
-                <text x={pad.l - 6} y={yOf(t)} fontSize={10.5} fill="#64748b" textAnchor="end" dominantBaseline="middle" className="tabular-nums">
+                <line x1={pad.l} x2={W - pad.r} y1={yOf(t)} y2={yOf(t)} stroke="rgb(var(--slate-100))" strokeWidth={1} />
+                <text x={pad.l - 6} y={yOf(t)} fontSize={10.5} fill="rgb(var(--slate-500))" textAnchor="end" dominantBaseline="middle" className="tabular-nums">
                   {fmt(t)}
                 </text>
               </g>
             ))}
-            <line x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} stroke="#cbd5e1" strokeWidth={1} />
-            <text x={W - pad.r} y={H - 5} fontSize={10.5} fill="#64748b" textAnchor="end">
+            <line x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} stroke="rgb(var(--slate-300))" strokeWidth={1} />
+            <text x={W - pad.r} y={H - 5} fontSize={10.5} fill="rgb(var(--slate-500))" textAnchor="end">
               last {view.n} readings
             </text>
             {view.shown.map((label) => (
@@ -255,10 +255,10 @@ export default function SerialPlotter({ feed }) {
             ))}
             {hover !== null ? (
               <g pointerEvents="none">
-                <line x1={xOf(hover)} x2={xOf(hover)} y1={pad.t} y2={H - pad.b} stroke="#94a3b8" strokeWidth={1} strokeDasharray="3 3" />
+                <line x1={xOf(hover)} x2={xOf(hover)} y1={pad.t} y2={H - pad.b} stroke="rgb(var(--slate-400))" strokeWidth={1} strokeDasharray="3 3" />
                 {view.shown.map((label) => {
                   const v = d.series.get(label).values[hover];
-                  return Number.isNaN(v) ? null : <circle key={label} cx={xOf(hover)} cy={yOf(v)} r={4} fill={PLOT_COLORS[d.series.get(label).slot]} stroke="#fff" strokeWidth={2} />;
+                  return Number.isNaN(v) ? null : <circle key={label} cx={xOf(hover)} cy={yOf(v)} r={4} fill={PLOT_COLORS[d.series.get(label).slot]} stroke="rgb(var(--surface))" strokeWidth={2} />;
                 })}
               </g>
             ) : null}
@@ -273,7 +273,7 @@ export default function SerialPlotter({ feed }) {
           </div>
         )}
         {hover !== null && view.n ? (
-          <div className="pointer-events-none absolute top-2 z-10 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[11.5px] shadow-sm" style={{ left: Math.min(xOf(hover) + 10, W - 150) }} role="status">
+          <div className="pointer-events-none absolute top-2 z-10 rounded-md border border-slate-200 bg-surface px-2 py-1.5 text-[11.5px] shadow-sm" style={{ left: Math.min(xOf(hover) + 10, W - 150) }} role="status">
             {view.shown.map((label) => {
               const v = d.series.get(label).values[hover];
               return (

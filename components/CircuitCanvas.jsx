@@ -8,14 +8,14 @@ import { addWire, contentBounds, moveComponents, movingSet, updateWire } from ".
 import { describePin } from "../lib/pinInfo";
 import { formatAmps, formatVolts, glowOf, poseOf } from "../lib/dc";
 import { parsePinRef } from "../lib/schema";
+import { suggestPins } from "../lib/suggestPins";
 import PartArt from "./PartArt";
-import { LabIcon } from "./labUi";
 import { markTip, useTips } from "./useTips";
 
 const TIPS_2D = [
   ["add", "Drag parts from the library"],
   ["wire", "Click a pin to start a wire"],
-  ["view", "Space + drag or scroll to pan · Ctrl/⌘ + scroll to zoom"]
+  ["view", "Scroll to move, Ctrl/⌘ + scroll to zoom"]
 ];
 
 export const PART_MIME = "application/x-lab-part";
@@ -65,14 +65,19 @@ const PartNode = memo(function PartNode({ comp, def, place, dx, dy, dimmed, glow
   );
 });
 
+const NO_INSETS = { left: 0, right: 0, top: 0, bottom: 0 };
+
 /**
- * The breadboard view. Edits are committed through `onCommit(nextCircuit, label)` so the editor
- * can keep undo history; while dragging, positions are only previewed.
+ * The breadboard view. Edits are committed through `onCommit(nextCircuit, label)` so the editor can
+ * keep undo history; while dragging, positions are only previewed. `insets` is what the floating
+ * panels cover: the circuit is centred in the rest.
  */
 const CircuitCanvas = forwardRef(function CircuitCanvas(
-  { circuit, netlist, selection, onSelectionChange, onCommit, onAddPart, onNotice, issuesByPart, highlightPins, onRotate, onDelete, onDuplicate, wirePrefs, sim = null, onPress = null, readOnly = false },
+  { circuit, netlist, selection, onSelectionChange, onCommit, onAddPart, onNotice, issuesByPart, highlightPins, onRotate, onDelete, onDuplicate, wirePrefs, sim = null, onPress = null, readOnly = false, insets = NO_INSETS },
   ref
 ) {
+  const insetsRef = useRef(insets);
+  insetsRef.current = insets;
   const wrapRef = useRef(null);
   const svgRef = useRef(null);
   const [view, setView] = useState({ x: 40, y: 40, k: 1.4 });
@@ -180,31 +185,42 @@ const CircuitCanvas = forwardRef(function CircuitCanvas(
   const fitView = useCallback(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const W = el.clientWidth;
-    const H = el.clientHeight;
+    const cover = insetsRef.current;
+    const W = Math.max(140, el.clientWidth - cover.left - cover.right);
+    const H = Math.max(140, el.clientHeight - cover.top - cover.bottom);
+    const cx = cover.left + W / 2;
+    const cy = cover.top + H / 2;
     const b = contentBounds(circuit);
-    if (!b || !W || !H) {
-      setView({ x: W / 2, y: H / 2, k: 1.4 });
+    if (!b || !el.clientWidth || !el.clientHeight) {
+      setView({ x: cx, y: cy, k: 1.4 });
       return;
     }
-    const pad = 40;
+    const pad = 48;
     const k = clamp(Math.min((W - pad * 2) / Math.max(b.x1 - b.x0, 1), (H - pad * 2) / Math.max(b.y1 - b.y0, 1)), MIN_K, 2.4);
-    setView({ k, x: W / 2 - ((b.x0 + b.x1) / 2) * k, y: H / 2 - ((b.y0 + b.y1) / 2) * k });
+    setView({ k, x: cx - ((b.x0 + b.x1) / 2) * k, y: cy - ((b.y0 + b.y1) / 2) * k });
   }, [circuit]);
+
+  /** The middle of the part of the view no panel covers. */
+  const middle = () => {
+    const el = wrapRef.current;
+    const c = insetsRef.current;
+    return { x: (c.left + (el?.clientWidth || 0) - c.right) / 2, y: (c.top + (el?.clientHeight || 0) - c.bottom) / 2 };
+  };
 
   useImperativeHandle(
     ref,
     () => ({
       fitView,
       zoomBy: (f) => {
-        const el = wrapRef.current;
-        if (el) zoomAt(f, el.clientWidth / 2, el.clientHeight / 2);
+        moved.current = true;
+        const m = middle();
+        zoomAt(f, m.x, m.y);
       },
       /** World point at the middle of what's on screen (where a clicked library part goes). */
       centerWorld: () => {
-        const el = wrapRef.current;
         const v = viewRef.current;
-        return { x: ((el?.clientWidth || 0) / 2 - v.x) / v.k, y: ((el?.clientHeight || 0) / 2 - v.y) / v.k };
+        const m = middle();
+        return { x: (m.x - v.x) / v.k, y: (m.y - v.y) / v.k };
       },
       cancelDraft: () => {
         if (!draft) return false;
@@ -231,12 +247,19 @@ const CircuitCanvas = forwardRef(function CircuitCanvas(
     fitView();
   }, [size, fitView]);
 
+  // Until someone moves the view, keep the whole circuit framed as panels open and close.
+  const moved = useRef(false);
+  useEffect(() => {
+    if (fittedFor.current && !moved.current) fitView();
+  }, [insets.left, insets.right, insets.top, insets.bottom, size]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Wheel: pan; Ctrl/⌘ + wheel or pinch: zoom. Needs a non-passive listener to stop page scroll.
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return undefined;
     const onWheel = (e) => {
       e.preventDefault();
+      moved.current = true;
       markTip("view");
       const r = el.getBoundingClientRect();
       if (e.ctrlKey || e.metaKey) {
@@ -298,6 +321,7 @@ const CircuitCanvas = forwardRef(function CircuitCanvas(
     const w = toWorld(e.clientX, e.clientY);
     if (e.button === 1 || (e.button === 0 && spaceDown)) {
       e.preventDefault();
+      moved.current = true;
       gesture.current = { kind: "pan", sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
       svgRef.current.setPointerCapture(e.pointerId);
       markTip("view");
@@ -524,11 +548,13 @@ const CircuitCanvas = forwardRef(function CircuitCanvas(
 
   const hoverInfo = useMemo(() => (hoverPin ? describePin(circuit, netlist, hoverPin.ref) : null), [hoverPin, circuit, netlist]);
 
+  const suggested = useMemo(() => (draft && netlist ? suggestPins(circuit, netlist, draft.from) : []), [draft?.from, circuit, netlist]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const wires = circuit.connections.filter((k) => k.kind === "wire");
   const k = view.k;
   const tips = useTips(TIPS_2D, { parts: circuit.components.length, wires: wires.length });
   const status = draft
-    ? "Click a pin to finish the wire · click empty space to add a bend · Esc cancels"
+    ? `Click a pin to finish the wire${suggested.length ? ", the ringed ones fit" : ""} · click empty space to add a bend · Esc cancels`
     : readOnly
       ? "View only"
       : tips;
@@ -539,7 +565,7 @@ const CircuitCanvas = forwardRef(function CircuitCanvas(
       tabIndex={-1}
       className="relative h-full w-full overflow-hidden bg-slate-50 outline-none"
       style={{
-        backgroundImage: "radial-gradient(circle, #cbd5e1 1px, transparent 1.2px)",
+        backgroundImage: "radial-gradient(circle, rgb(var(--slate-300)) 1px, transparent 1.2px)",
         backgroundSize: `${P * k}px ${P * k}px`,
         backgroundPosition: `${view.x}px ${view.y}px`,
         cursor: spaceDown || gesture.current?.kind === "pan" ? "grab" : draft ? "crosshair" : "default"
@@ -592,7 +618,7 @@ const CircuitCanvas = forwardRef(function CircuitCanvas(
             return (
               <g key={w.id} data-wire={w.id} style={{ cursor: "pointer" }}>
                 <path d={d} stroke="transparent" strokeWidth={9} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-                {selected || hot ? <path d={d} stroke={selected ? "#0f172a" : "#f59e0b"} strokeWidth={4.4} fill="none" strokeLinecap="round" strokeLinejoin="round" opacity={0.35} /> : null}
+                {selected || hot ? <path d={d} stroke={selected ? "#2563eb" : "#f59e0b"} strokeWidth={4.4} fill="none" strokeLinecap="round" strokeLinejoin="round" opacity={0.35} /> : null}
                 <path d={d} stroke={WIRE_HEX[look.color] || WIRE_HEX.green} strokeWidth={look.style === "flat" ? 1.8 : 2.2} fill="none" strokeLinecap="round" strokeLinejoin={look.style === "flat" ? "miter" : "round"} />
                 {look.style === "flat" ? (
                   <>
@@ -626,7 +652,7 @@ const CircuitCanvas = forwardRef(function CircuitCanvas(
               <g key={`o${comp.id}`} pointerEvents="none">
                 {sel ? <rect x={b.x - 3} y={b.y - 3} width={b.w + 6} height={b.h + 6} rx={3} fill="none" stroke="#2563eb" strokeWidth={1.2} strokeDasharray="4 3" /> : null}
                 {!def.breadboard ? (
-                  <text x={b.x} y={b.y - 2.5} fontSize={4.4} fill={sel ? "#1d4ed8" : "#64748b"} fontFamily="ui-monospace, monospace">
+                  <text x={b.x} y={b.y - 2.5} fontSize={4.4} fill={sel ? "rgb(var(--blue-700))" : "rgb(var(--slate-500))"} fontFamily="ui-monospace, monospace">
                     {comp.label ? `${comp.label} (${comp.id})` : comp.id}
                   </text>
                 ) : null}
@@ -655,6 +681,26 @@ const CircuitCanvas = forwardRef(function CircuitCanvas(
             })()
           ) : null}
 
+          {suggested.map((ref) => {
+            const p = pinPos(ref);
+            if (!p) return null;
+            const few = suggested.length <= 4; // room to name them
+            const name = few ? parsePinRef(ref).pin : "";
+            return (
+              <g key={`s${ref}`} data-suggested={ref} pointerEvents="none">
+                <circle cx={p.x} cy={p.y} r={few ? 5 : 3.2} fill="rgba(0,207,250,0.4)" stroke="#00b4da" strokeWidth={1.4} />
+                {few ? (
+                  <g transform={`translate(${p.x} ${p.y - 8}) scale(${1 / k})`}>
+                    <rect x={-(name.length * 7.4 + 12) / 2} y={-20} width={name.length * 7.4 + 12} height={20} rx={6} fill="#00cffa" />
+                    <text y={-6} textAnchor="middle" fontSize={12} fontWeight={600} fill="#14213c">
+                      {name}
+                    </text>
+                  </g>
+                ) : null}
+              </g>
+            );
+          })}
+
           {hoverPin ? (
             (() => {
               const p = pinPos(hoverPin.ref);
@@ -681,9 +727,9 @@ const CircuitCanvas = forwardRef(function CircuitCanvas(
       {hoverInfo && hoverPin && !gesture.current ? <PinCard info={hoverInfo} sx={hoverPin.sx} sy={hoverPin.sy} size={size} live={liveAt(sim, hoverPin.ref)} /> : null}
 
       {!circuit.components.length ? (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-          <p className="max-w-sm rounded-lg border border-dashed border-slate-300 bg-white/80 px-4 py-3 text-center text-[13px] text-slate-500">
-            Drag a board and parts from the library, or ask the assistant to set up a circuit for you.
+        <div className="pointer-events-none absolute flex items-center justify-center p-6" style={insets}>
+          <p className="max-w-sm rounded-xl bg-surface/90 px-4 py-3 text-center text-[13px] leading-relaxed text-slate-600">
+            Drag a board and parts onto the bench, press Ctrl K to find one by name, or ask the assistant to set up a circuit.
           </p>
         </div>
       ) : null}
@@ -700,13 +746,13 @@ const CircuitCanvas = forwardRef(function CircuitCanvas(
         />
       ) : null}
 
-      <div className="pointer-events-none absolute bottom-0 left-0 right-0 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/90 px-3 py-1 text-[11.5px] text-slate-500">
-        <span className="truncate">{status}</span>
-        <span className="flex shrink-0 items-center gap-1 tabular-nums">
-          <LabIcon name="search" className="h-3 w-3" />
-          {Math.round(k * 100)}%
-        </span>
-      </div>
+      {status ? (
+        <div className="pointer-events-none absolute" style={insets}>
+          <p className="w-fit max-w-[min(100%,460px)] rounded-lg bg-surface/90 px-2.5 py-1 text-[12px] leading-snug text-slate-600" data-bench-status>
+            {status}
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 });
@@ -735,7 +781,7 @@ export function PinCard({ info, sx, sy, size, live = null }) {
   return (
     <div
       data-pin-card={info.ref}
-      className="pointer-events-none absolute z-10 w-64 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-[11.5px] leading-snug text-slate-700 shadow-sm"
+      className="pointer-events-none absolute z-10 w-64 rounded-md border border-slate-200 bg-surface px-2.5 py-2 text-[11.5px] leading-snug text-slate-700 shadow-sm"
       style={{ left: Math.max(4, Math.min(sx + 14, size.w - 264)), ...(below ? { top: sy + 14 } : { bottom: size.h - sy + 10 }) }}
     >
       <div className="font-medium text-slate-900">{info.title}</div>
@@ -779,7 +825,7 @@ export function PinCard({ info, sx, sy, size, live = null }) {
 export function CanvasMenu({ menu, size, onClose, onRotate, onDuplicate, onDelete, onWireColor }) {
   return (
     <div
-      className="absolute z-20 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 text-[13px] shadow-lg"
+      className="absolute z-20 w-44 overflow-hidden rounded-lg border border-slate-200 bg-surface py-1 text-[13px] shadow-lg"
       style={{ left: Math.max(4, Math.min(menu.sx, size.w - 180)), top: Math.max(4, Math.min(menu.sy, size.h - 160)) }}
       onPointerDown={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}

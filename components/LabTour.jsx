@@ -13,7 +13,7 @@ const STEPS = [
     text: "Drag a part onto the breadboard. Its legs drop into the holes, and holes in the same row of five are joined."
   },
   {
-    target: "[data-bench-area]",
+    target: "[data-bench-safe]",
     side: "inside",
     title: "2. Wire them up",
     text: "Click a pin or hole, then another, to run a jumper wire. Click a part to see its pins and settings in the Inspector."
@@ -80,8 +80,8 @@ export default function LabTour({ ready, guided = false }) {
 
   return (
     <>
-      {rect ? <div className="pointer-events-none fixed z-[65] rounded-lg ring-2 ring-slate-900/70" style={{ left: rect.left - 3, top: rect.top - 3, width: rect.width + 6, height: rect.height + 6 }} aria-hidden /> : null}
-      <div role="dialog" aria-label="Quick tour" className="fixed z-[66] rounded-xl border border-slate-200 bg-white p-4 shadow-lg" style={{ ...pos, width: W }} data-lab-tour={step + 1}>
+      {rect ? <div className="pointer-events-none fixed z-[65] rounded-lg ring-2 ring-accent" style={{ left: rect.left - 3, top: rect.top - 3, width: rect.width + 6, height: rect.height + 6 }} aria-hidden /> : null}
+      <div role="dialog" aria-label="Quick tour" className="fixed z-[66] rounded-xl border border-slate-200 bg-surface p-4 shadow-lg" style={{ ...pos, width: W }} data-lab-tour={step + 1}>
         <p className="text-[11.5px] font-medium text-slate-500">
           Quick tour · {step + 1} of {STEPS.length}
         </p>

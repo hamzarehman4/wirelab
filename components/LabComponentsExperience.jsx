@@ -26,14 +26,14 @@ function PartSheet({ def, category, thumbs, onClose }) {
   return (
     <div className="fixed inset-0 z-[70]">
       <div className="absolute inset-0 bg-mask/45" onClick={onClose} aria-hidden />
-      <aside role="dialog" aria-modal="true" aria-labelledby="wl-part-name" className="wl-sheet absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col overflow-y-auto bg-white shadow-[-24px_0_48px_-24px_rgba(13,23,41,0.45)]">
+      <aside role="dialog" aria-modal="true" aria-labelledby="wl-part-name" className="wl-sheet absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col overflow-y-auto bg-surface shadow-[-24px_0_48px_-24px_rgba(13,23,41,0.45)]">
         <div className="relative flex h-60 shrink-0 items-center justify-center bg-bench">
           <PartPicture def={def} thumbs={thumbs} size={184} />
           <button
             ref={closeRef}
             type="button"
             onClick={onClose}
-            className={`absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white text-ink-body ring-1 ring-line transition-colors hover:text-ink ${focusLight}`}
+            className={`absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-surface text-ink-body ring-1 ring-line transition-colors hover:text-ink ${focusLight}`}
             aria-label="Close"
           >
             <LabIcon name="close" />
@@ -47,18 +47,18 @@ function PartSheet({ def, category, thumbs, onClose }) {
           <p className="mt-2 text-[14.5px] leading-relaxed text-ink-body">{def.description}</p>
 
           <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line text-[13px]">
-            <div className="bg-white px-4 py-3">
+            <div className="bg-surface px-4 py-3">
               <dt className="text-ink-muted">When you press Start</dt>
               <dd className="mt-1 font-semibold text-ink">
                 <SupportTag support={support} />
               </dd>
             </div>
-            <div className="bg-white px-4 py-3">
+            <div className="bg-surface px-4 py-3">
               <dt className="text-ink-muted">{def.breadboard ? "Holes" : "Pins"}</dt>
               <dd className="mt-1 font-semibold tabular-nums text-ink">{def.pins.length}</dd>
             </div>
             {supply(def) ? (
-              <div className="col-span-2 bg-white px-4 py-3">
+              <div className="col-span-2 bg-surface px-4 py-3">
                 <dt className="text-ink-muted">Supply</dt>
                 <dd className="mt-1 font-semibold tabular-nums text-ink">{supply(def)}</dd>
               </div>
@@ -118,7 +118,7 @@ function PartTile({ def, thumbs, onOpen }) {
       type="button"
       onClick={(e) => onOpen(def, e.currentTarget)}
       aria-haspopup="dialog"
-      className={`flex h-full flex-col rounded-2xl border border-line bg-white p-2.5 text-left transition-colors hover:border-[#b9c5d6] ${focusLight}`}
+      className={`flex h-full flex-col rounded-2xl border border-line bg-surface p-2.5 text-left transition-colors hover:border-[#b9c5d6] ${focusLight}`}
     >
       <span className="flex aspect-[4/3] w-full items-center justify-center rounded-xl bg-bench">
         <PartPicture def={def} thumbs={thumbs} size={96} />
@@ -257,7 +257,7 @@ export default function LabComponentsExperience() {
               Board profiles
             </h2>
             <p className="mt-1.5 text-[14px] text-ink-body">The limits WireLab checks your wiring against, and the board each sketch is compiled for.</p>
-            <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-white">
+            <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-surface">
               <table className="w-full min-w-[640px] text-left text-[13.5px]">
                 <thead className="border-b border-line bg-bench/70 text-[12.5px] text-ink-muted">
                   <tr>

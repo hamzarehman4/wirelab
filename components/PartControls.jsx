@@ -32,7 +32,7 @@ function HoldKey({ label, active, onDown, onUp, className = "", ...rest }) {
         if (e.key === " " || e.key === "Enter") onUp();
       }}
       onBlur={() => active && onUp()}
-      className={`${active ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"} rounded-md border text-[12px] font-medium ${className}`}
+      className={`${active ? "border-slate-900 bg-slate-900 text-surface" : "border-slate-200 bg-surface text-slate-700 hover:border-slate-400"} rounded-md border text-[12px] font-medium ${className}`}
       {...rest}
     >
       {label}

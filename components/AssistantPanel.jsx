@@ -46,6 +46,7 @@ const partName = (type) => getComponentDef(type)?.name || type;
 
 /**
  * @param {{
+ *   question?: { text: string; n: number } | null;  // asked from the search box; a new `n` asks it
  *   projectId: string; selection: { parts: string[] }; activeFile: string;
  *   serialBufferRef: import("react").MutableRefObject<string[]>;
  *   flushSave: () => Promise<boolean>;
@@ -53,7 +54,7 @@ const partName = (type) => getComponentDef(type)?.name || type;
  *   onReviewCode: (proposal: { file: string; content: string }, onApplied: () => void) => void;
  * }} props
  */
-export default function AssistantPanel({ projectId, selection, activeFile, serialBufferRef, flushSave, onApplyCircuit, onReviewCode }) {
+export default function AssistantPanel({ question = null, projectId, selection, activeFile, serialBufferRef, flushSave, onApplyCircuit, onReviewCode }) {
   const storeKey = `electronic-lab-chat:${projectId}`;
   const [messages, setMessages] = useState(() => {
     if (typeof window === "undefined") return [];
@@ -177,6 +178,12 @@ export default function AssistantPanel({ projectId, selection, activeFile, seria
     }
   };
 
+  const askRef = useRef(ask);
+  askRef.current = ask;
+  useEffect(() => {
+    if (question) void askRef.current(question.text);
+  }, [question]);
+
   if (setup && !setup.configured) {
     return (
       <div className="p-3 text-[13px] leading-relaxed text-slate-600" data-assistant-setup>
@@ -245,7 +252,7 @@ export default function AssistantPanel({ projectId, selection, activeFile, seria
           rows={2}
           maxLength={4000}
           placeholder="Ask about this circuit or code…"
-          className="w-full resize-none rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
+          className="w-full resize-none rounded-lg border border-slate-200 bg-surface px-2.5 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
           aria-label="Message the assistant"
         />
         <div className="mt-1.5 flex items-center gap-2">
@@ -308,7 +315,7 @@ function AssistantMessage({ m, onReviewCode, onApplyCircuit }) {
       {(m.code || []).map((c) => {
         const applied = m.applied?.code?.includes(c.file);
         return (
-          <div key={c.file} className="mt-2 rounded-lg border border-slate-200 bg-white p-2.5">
+          <div key={c.file} className="mt-2 rounded-lg border border-slate-200 bg-surface p-2.5">
             <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-slate-900">
               <LabIcon name="file" className="h-3.5 w-3.5 text-slate-400" />
               Proposed {c.file}
@@ -322,7 +329,7 @@ function AssistantMessage({ m, onReviewCode, onApplyCircuit }) {
       })}
 
       {patch ? (
-        <div className="mt-2 rounded-lg border border-slate-200 bg-white p-2.5">
+        <div className="mt-2 rounded-lg border border-slate-200 bg-surface p-2.5">
           <p className="text-[12.5px] font-medium text-slate-900">Proposed circuit change</p>
           {patch.summary ? <p className="mt-0.5 text-[12px] text-slate-600">{patch.summary}</p> : null}
           <ul className="mt-1.5 space-y-0.5 text-[12px] text-slate-700">

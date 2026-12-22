@@ -42,9 +42,9 @@ export default function BuildSheet({ name, board, circuit, netlist, files, guide
   const num = () => ++sectionNo;
 
   const body = (
-    <div id="lab-build-sheet" className="fixed inset-0 z-[200] overflow-y-auto bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-label="Build it for real" data-build-sheet>
+    <div id="lab-build-sheet" className="fixed inset-0 z-[200] overflow-y-auto bg-[#0d1729]/50 p-4" role="dialog" aria-modal="true" aria-label="Build it for real" data-build-sheet>
       <style>{PRINT_CSS}</style>
-      <div className="sheet-page mx-auto max-w-4xl rounded-xl border border-slate-200 bg-white p-6 shadow-lg">
+      <div className="theme-light sheet-page mx-auto max-w-4xl rounded-xl border border-slate-200 bg-surface p-6 text-slate-900 shadow-lg">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-[11.5px] font-medium text-slate-500">Build it for real</p>

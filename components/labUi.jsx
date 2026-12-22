@@ -2,18 +2,20 @@
 
 import { useEffect, useRef } from "react";
 
-/** Small shared pieces for the WireLab screens (plain, flat, light). */
+/** Small shared pieces for the WireLab screens. Colours come from the theme (app/globals.css). */
+
+const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 export const btn =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
+  `inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-surface px-3 text-[13px] font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 ${focus}`;
 export const btnPrimary =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 text-[13px] font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50";
+  `inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 text-[13px] font-semibold text-surface transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 ${focus}`;
 export const btnDanger =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3 text-[13px] font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50";
+  `inline-flex items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3 text-[13px] font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50 ${focus}`;
 export const iconBtn =
-  "inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
+  `inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent ${focus}`;
 export const input =
-  "h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none";
+  "h-9 w-full rounded-lg border border-slate-200 bg-surface px-2.5 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent";
 export const label = "mb-1 block text-[12px] font-medium text-slate-600";
 
 const PATHS = {
@@ -33,7 +35,6 @@ const PATHS = {
   panelLeft: "M3 4h18v16H3zM9 4v16",
   panelRight: "M3 4h18v16H3zM15 4v16",
   panelBottom: "M3 4h18v16H3zM3 15h18",
-  dots: "M5 12h.01M12 12h.01M19 12h.01",
   send: "M4 12l16-8-6 16-2-7-8-1z",
   search: "M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-4.3-4.3",
   check: "M5 13l4 4L19 7",
@@ -53,6 +54,12 @@ const PATHS = {
   book: "M4 19V5a2 2 0 012-2h14v14H6a2 2 0 00-2 2zm0 0a2 2 0 002 2h14v-4",
   print: "M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z",
   clock: "M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z",
+  dots: "M5 12h.01M12 12h.01M19 12h.01",
+  sun: "M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+  code: "M8 7l-5 5 5 5M16 7l5 5-5 5",
+  chat: "M4 5h16v11H9l-5 4z",
+  target: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 15a3 3 0 100-6 3 3 0 000 6z",
+  chevronUp: "M6 15l6-6 6 6",
   resistor: "M2 12h4l2-4 3 8 3-8 3 8 2-4h3"
 };
 
@@ -91,7 +98,7 @@ export function Modal({ title, onClose, children, footer, wide = false, busy = f
   }, [onClose, busy]);
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/40 p-4"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0d1729]/50 p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
       }}
@@ -101,7 +108,7 @@ export function Modal({ title, onClose, children, footer, wide = false, busy = f
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`flex max-h-[90vh] w-full flex-col rounded-xl border border-slate-200 bg-white shadow-xl ${wide ? "max-w-5xl" : "max-w-md"}`}
+        className={`flex max-h-[90vh] w-full flex-col rounded-xl border border-slate-200 bg-surface shadow-xl ${wide ? "max-w-5xl" : "max-w-md"}`}
       >
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
           <h2 className="text-[15px] font-semibold text-slate-900">{title}</h2>
@@ -125,7 +132,7 @@ export function LabToast({ toast, onDismiss }) {
   }, [toast, onDismiss]);
   if (!toast) return null;
   const tone =
-    toast.variant === "error" ? "border-rose-200 bg-rose-50 text-rose-950" : toast.variant === "warning" ? "border-amber-200 bg-amber-50 text-amber-950" : "border-slate-200 bg-white text-slate-800";
+    toast.variant === "error" ? "border-rose-200 bg-rose-50 text-rose-950" : toast.variant === "warning" ? "border-amber-200 bg-amber-50 text-amber-950" : "border-slate-200 bg-surface text-slate-800";
   return (
     <div role="status" aria-live="polite" className={`fixed bottom-5 right-5 z-[80] flex max-w-[min(92vw,26rem)] items-center gap-3 rounded-xl border px-4 py-2.5 shadow-lg ${tone}`}>
       <p className="text-[13px] leading-snug">{toast.message}</p>
@@ -175,3 +182,6 @@ export function hasWebGL() {
     return false;
   }
 }
+
+/** The key shortcuts use on this computer. */
+export const modKey = () => (typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || "") ? "⌘" : "Ctrl");

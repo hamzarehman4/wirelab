@@ -2,15 +2,136 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
+/*
+ * Colours, as "r g b" so Tailwind can add opacity. The same names carry both themes: in the dark one
+ * the neutral scale turns over (50 is the darkest, 900 the lightest), so components never ask which
+ * theme is on. .theme-light keeps a printed page light.
+ */
+:root,
+.theme-light {
   color-scheme: light;
+  --surface: 255 255 255;
+  --bench: 243 246 250;
+  --line: 219 226 236;
+  --ink: 20 33 60;
+  --ink-body: 70 84 107;
+  --ink-muted: 91 104 128;
+  --accent: 0 121 154;
+  --accent-soft: 226 246 251;
+  --slate-50: 245 248 251;
+  --slate-100: 237 241 247;
+  --slate-200: 219 226 236;
+  --slate-300: 195 205 219;
+  --slate-400: 109 123 146;
+  --slate-500: 91 104 128;
+  --slate-600: 70 84 107;
+  --slate-700: 51 65 90;
+  --slate-800: 34 48 75;
+  --slate-900: 20 33 60;
+  --slate-950: 13 23 41;
+  --rose-50: 255 241 243;
+  --rose-100: 255 228 232;
+  --rose-200: 254 205 213;
+  --rose-400: 251 113 137;
+  --rose-500: 244 63 94;
+  --rose-600: 216 30 69;
+  --rose-700: 184 18 58;
+  --rose-800: 159 18 57;
+  --rose-900: 136 19 55;
+  --rose-950: 76 5 25;
+  --amber-50: 255 250 235;
+  --amber-100: 254 243 199;
+  --amber-200: 253 229 138;
+  --amber-400: 251 191 36;
+  --amber-500: 217 119 6;
+  --amber-600: 180 83 9;
+  --amber-700: 161 74 7;
+  --amber-800: 146 64 14;
+  --amber-900: 120 53 15;
+  --amber-950: 69 26 3;
+  --emerald-50: 236 253 245;
+  --emerald-100: 209 250 229;
+  --emerald-200: 167 243 208;
+  --emerald-400: 52 211 153;
+  --emerald-500: 16 185 129;
+  --emerald-600: 4 120 87;
+  --emerald-700: 4 120 87;
+  --emerald-800: 6 95 70;
+  --emerald-900: 6 78 59;
+  --emerald-950: 2 44 34;
+  --blue-50: 239 246 255;
+  --blue-100: 219 234 254;
+  --blue-200: 191 219 254;
+  --blue-400: 96 165 250;
+  --blue-500: 59 130 246;
+  --blue-600: 37 99 235;
+  --blue-700: 29 78 216;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: 19 32 58;
+  --bench: 12 22 40;
+  --line: 42 59 92;
+  --ink: 238 243 249;
+  --ink-body: 188 202 223;
+  --ink-muted: 159 176 201;
+  --accent: 51 217 251;
+  --accent-soft: 18 58 82;
+  --slate-50: 24 39 68;
+  --slate-100: 31 48 83;
+  --slate-200: 42 59 92;
+  --slate-300: 65 85 124;
+  --slate-400: 142 160 189;
+  --slate-500: 159 176 201;
+  --slate-600: 183 197 218;
+  --slate-700: 205 216 232;
+  --slate-800: 223 231 242;
+  --slate-900: 238 243 249;
+  --slate-950: 255 255 255;
+  --rose-50: 58 26 44;
+  --rose-100: 76 32 54;
+  --rose-200: 110 44 70;
+  --rose-400: 251 113 137;
+  --rose-500: 244 63 94;
+  --rose-600: 220 47 82;
+  --rose-700: 255 159 176;
+  --rose-800: 255 184 196;
+  --rose-900: 255 208 216;
+  --rose-950: 255 228 232;
+  --amber-50: 51 41 28;
+  --amber-100: 68 53 32;
+  --amber-200: 102 80 37;
+  --amber-400: 251 191 36;
+  --amber-500: 217 119 6;
+  --amber-600: 180 83 9;
+  --amber-700: 252 203 88;
+  --amber-800: 253 215 124;
+  --amber-900: 254 230 168;
+  --amber-950: 254 243 199;
+  --emerald-50: 18 51 47;
+  --emerald-100: 22 67 57;
+  --emerald-200: 31 95 78;
+  --emerald-400: 52 211 153;
+  --emerald-500: 16 185 129;
+  --emerald-600: 15 159 110;
+  --emerald-700: 110 231 183;
+  --emerald-800: 139 237 198;
+  --emerald-900: 167 243 208;
+  --emerald-950: 209 250 229;
+  --blue-50: 22 41 79;
+  --blue-100: 28 53 104;
+  --blue-200: 42 75 141;
+  --blue-400: 96 165 250;
+  --blue-500: 59 130 246;
+  --blue-600: 59 118 240;
+  --blue-700: 156 195 255;
 }
 
 body {
   margin: 0;
-  background: #fff;
-  color: #0f172a;
-  font-family: "Inter", "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
+  font-family: "Archivo Variable", system-ui, sans-serif;
 }
 
 /* The Projects and Parts pages: Blink, as the Blink sketch runs it (on half a second, off half a second). */
@@ -35,4 +156,16 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .wl-sheet { animation: none; }
+}
+
+/* The search box and other things that open where you're looking. */
+@keyframes wl-pop {
+  from { transform: translateY(-6px) scale(0.985); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.wl-pop {
+  animation: wl-pop 130ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wl-pop { animation: none; }
 }

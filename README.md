@@ -50,7 +50,7 @@ No account, no cloud. Your projects live in your own Postgres database, and once
   <tr>
     <td width="50%" valign="top">
       <h3>🔌 A real bench</h3>
-      Switch between <b>3D, 2D and schematic</b> views of the same circuit. Jumper or solid-core wires, a working <b>multimeter</b>, and a library of <b>70+ parts</b>: LEDs, buttons, transistors, sensors, displays, motors and power modules.
+      Switch between <b>3D, 2D and schematic</b> views of the same circuit. Start a wire and the <b>pins that fit light up</b>. Jumper or solid-core wires, a working <b>multimeter</b>, and a library of <b>70+ parts</b>: LEDs, buttons, transistors, sensors, displays, motors and power modules.
     </td>
     <td width="50%" valign="top">
       <h3>⚡ Real code, really running</h3>
@@ -64,7 +64,7 @@ No account, no cloud. Your projects live in your own Postgres database, and once
     </td>
     <td valign="top">
       <h3>💻 A proper editor</h3>
-      Monaco editor, <b>Serial Monitor and Plotter</b>, code snippets, and a starting sketch written from your wiring. <b>Upload to a real board</b> over USB from Chrome or Edge.
+      Monaco editor, <b>Serial Monitor and Plotter</b>, code snippets, and a starting sketch written from your wiring. <b>Ctrl / ⌘ K</b> finds any part or action, in a light or dark theme. <b>Upload to a real board</b> over USB from Chrome or Edge.
     </td>
   </tr>
   <tr>

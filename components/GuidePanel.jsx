@@ -54,7 +54,7 @@ export function ConceptChips({ ids, onOpen }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {list.map((id) => (
-        <button key={id} type="button" onClick={() => onOpen(id)} className="inline-flex h-6 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11.5px] text-slate-700 hover:border-slate-400" data-concept-chip={id}>
+        <button key={id} type="button" onClick={() => onOpen(id)} className="inline-flex h-6 items-center gap-1 rounded-md border border-slate-200 bg-surface px-2 text-[11.5px] text-slate-700 hover:border-slate-400" data-concept-chip={id}>
           <LabIcon name="book" className="h-3 w-3 text-slate-400" />
           {CONCEPTS[id].title}
         </button>
@@ -81,7 +81,7 @@ function StepMark({ status, n }) {
         <LabIcon name="check" className="h-3 w-3" strokeWidth={3} />
       </span>
     );
-  return <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold ${status === "current" ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 text-slate-500"}`}>{n}</span>;
+  return <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold ${status === "current" ? "border-slate-900 bg-slate-900 text-surface" : "border-slate-300 text-slate-500"}`}>{n}</span>;
 }
 
 const KIND = { build: "Build", code: "Code", run: "Try it" };
@@ -138,7 +138,7 @@ export default function GuidePanel({ project, board, ev, run, next, onUseCode, o
           const status = s.result.ok ? "done" : i === current ? "current" : "todo";
           const expanded = i === openIdx;
           return (
-            <li key={s.id} className={`rounded-md border ${expanded ? "border-slate-300 bg-white" : "border-slate-200 bg-white"}`} data-guide-step={s.id} data-status={status}>
+            <li key={s.id} className={`rounded-md border ${expanded ? "border-slate-300 bg-surface" : "border-slate-200 bg-surface"}`} data-guide-step={s.id} data-status={status}>
               <button type="button" onClick={() => setOpen(expanded ? -2 : i)} className="flex w-full items-center gap-2 px-2.5 py-2 text-left" aria-expanded={expanded}>
                 <StepMark status={status} n={i + 1} />
                 <span className="min-w-0 flex-1">

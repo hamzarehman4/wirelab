@@ -22,6 +22,9 @@ import { formatOhms, measure } from "../../lib/meter";
 import { describePin } from "../../lib/pinInfo";
 import { formatVolts, glowOf, poseOf } from "../../lib/dc";
 import { parsePinRef } from "../../lib/schema";
+import { suggestPins } from "../../lib/suggestPins";
+import { benchCard } from "../BenchControls";
+import { useTheme } from "../useTheme";
 import { CanvasMenu, PART_MIME, PinCard, autoColor, distToSegment, liveAt } from "../CircuitCanvas";
 import { LabIcon } from "../labUi";
 import { BB_H, M, PartModel, attachY } from "./models";
@@ -32,7 +35,7 @@ import { matTexture } from "./textures";
 const TIPS_3D = [
   ["add", "Drag parts from the library"],
   ["wire", "Click a pin to start a wire"],
-  ["view", "Drag to look around · right-drag to pan · scroll to zoom · F frames the selection · M multimeter"]
+  ["view", "Drag to look around, right-drag to move, scroll to zoom"]
 ];
 
 const P = PITCH;
@@ -84,6 +87,13 @@ function lowEndDevice() {
  * Two thresholds so adding and removing one part near the limit doesn't flip it back and forth.
  */
 const BIG_SCENE = { fastAbove: 120, highBelow: 100 };
+
+const NO_INSETS = { left: 0, right: 0, top: 0, bottom: 0 };
+/** The room around the mat: a light studio, or the bench at night, where lit LEDs stand out. */
+const ROOM = {
+  light: { wall: "#dfe6ee", desk: "#d3dce7", mat: "#ffffff", edge: "#2f5446", sky: "#ffffff", ground: "#c3cfde", fill: 0.7, key: 1.9, env: 0.55 },
+  dark: { wall: "#0e1930", desk: "#111f3a", mat: "#7f95b0", edge: "#1a3040", sky: "#b9ccec", ground: "#1b2b4b", fill: 0.55, key: 1.35, env: 0.4 }
+};
 
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -220,6 +230,20 @@ function PinRing({ p, color = "#2563eb", r = 0.5 }) {
   );
 }
 
+/** Where a wire being drawn would fit: a lit pin, bigger when only a few are lit. */
+function PinHint({ p, few }) {
+  return (
+    <group>
+      <PinRing p={p} color="#00cffa" r={few ? 1.25 : 0.72} />
+      <mesh position={[p.x, p.y + 0.05, p.z]} rotation={[-Math.PI / 2, 0, 0]} material={HINT_FILL} renderOrder={19}>
+        <circleGeometry args={[few ? 1.05 : 0.6, 28]} />
+      </mesh>
+    </group>
+  );
+}
+const HINT_FILL = new THREE.MeshBasicMaterial({ color: "#00cffa", transparent: true, opacity: 0.45, depthTest: false, depthWrite: false });
+const FEW_HINTS = 4; // up to this many are named on the bench
+
 const PartNode3D = memo(function PartNode3D({ comp, def, place, base, mounted, onMeasure, glow, pose, screen }) {
   const ref = useRef(null);
   const pv = pivotOf(def);
@@ -348,7 +372,7 @@ function SelectionBox({ box }) {
 }
 
 /** A cutting mat (inch grid) under the work, on a plain desk. The mat grows with the circuit. */
-function Table({ bounds }) {
+function Table({ bounds, room }) {
   const c = bounds.center;
   const cx = Math.round(c.x / 10) * 10;
   const cz = Math.round(c.z / 10) * 10;
@@ -361,14 +385,14 @@ function Table({ bounds }) {
     return t;
   }, [w, d]);
   useEffect(() => () => tex.dispose(), [tex]);
-  const top = useMemo(() => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0 }), [tex]);
+  const top = useMemo(() => new THREE.MeshStandardMaterial({ map: tex, color: room.mat, roughness: 0.92, metalness: 0 }), [tex, room]);
   useEffect(() => () => top.dispose(), [top]);
-  const edge = M.std("#2f5446", 0.9);
+  const edge = M.std(room.edge, 0.9);
   return (
     <>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.32, 0]} receiveShadow>
-        <planeGeometry args={[2400, 2400]} />
-        <meshStandardMaterial color="#dfe3e8" roughness={0.95} />
+        <planeGeometry args={[9000, 9000]} />
+        <meshStandardMaterial color={room.desk} roughness={0.95} />
       </mesh>
       <mesh position={[cx, -0.16, cz]} material={[edge, edge, top, edge, edge, edge]} receiveShadow>
         <boxGeometry args={[w, 0.3, d]} />
@@ -378,8 +402,8 @@ function Table({ bounds }) {
 }
 
 /** Camera controls, environment lighting and the overlay projector. */
-function Rig({ apiRef, overlayRef, boxesRef, cubeRef, panMode, onReady }) {
-  const { camera, gl, scene, invalidate } = useThree();
+function Rig({ apiRef, overlayRef, boxesRef, cubeRef, panMode, onReady, insets, room }) {
+  const { camera, gl, scene, invalidate, size } = useThree();
   const controlsRef = useRef(null);
   useEffect(() => {
     const c = new OrbitControls(camera, gl.domElement);
@@ -407,14 +431,38 @@ function Rig({ apiRef, overlayRef, boxesRef, cubeRef, panMode, onReady }) {
     if (controlsRef.current) controlsRef.current.mouseButtons.LEFT = panMode ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
   }, [panMode]);
 
+  // The panels cover part of the canvas, so the picture is shifted to put its centre in the middle of
+  // what's left. When a panel opens or closes the shift glides.
+  const shift = useRef(null);
+  const shiftTo = useRef({ x: 0, y: 0 });
+  shiftTo.current = { x: (insets.right - insets.left) / 2, y: (insets.bottom - insets.top) / 2 };
+  useEffect(() => {
+    if (shift.current) shift.current.dirty = true;
+    invalidate();
+  }, [size, insets.left, insets.right, insets.top, insets.bottom, invalidate]);
+  const applyShift = (state, delta) => {
+    const to = shiftTo.current;
+    const now = shift.current;
+    if (!now || reducedMotion()) shift.current = { ...to, dirty: true };
+    else if (now.x !== to.x || now.y !== to.y) {
+      const k = 1 - Math.exp(-Math.min(delta, 0.05) * 14);
+      now.x += (to.x - now.x) * k;
+      now.y += (to.y - now.y) * k;
+      if (Math.abs(to.x - now.x) + Math.abs(to.y - now.y) < 0.5) Object.assign(now, to);
+      else state.invalidate();
+      now.dirty = true;
+    }
+    if (!shift.current.dirty) return;
+    shift.current.dirty = false;
+    const { width, height } = state.size;
+    camera.setViewOffset(width, height, shift.current.x, shift.current.y, width, height);
+  };
+
   useEffect(() => {
     const pmrem = new THREE.PMREMGenerator(gl);
     const room = new RoomEnvironment();
     const env = pmrem.fromScene(room, 0.04).texture;
     scene.environment = env;
-    scene.environmentIntensity = 0.55;
-    scene.background = new THREE.Color("#e9edf2");
-    scene.fog = new THREE.Fog("#e9edf2", 420, 900);
     invalidate();
     return () => {
       scene.environment = null;
@@ -427,9 +475,24 @@ function Rig({ apiRef, overlayRef, boxesRef, cubeRef, panMode, onReady }) {
     };
   }, [gl, scene, invalidate]);
 
+  useEffect(() => {
+    scene.environmentIntensity = room.env;
+    scene.background = new THREE.Color(room.wall);
+    scene.fog = new THREE.Fog(room.wall, 260, 720);
+    invalidate();
+  }, [scene, room, invalidate]);
+
   const v = useMemo(() => new THREE.Vector3(), []);
   const sph = useMemo(() => ({ a: new THREE.Spherical(), b: new THREE.Spherical(), off: new THREE.Vector3() }), []);
-  useFrame((state) => {
+  useFrame((state, delta) => {
+    applyShift(state, delta);
+    // The haze starts behind the work however far back the camera is, or a narrow screen (which has to
+    // stand far away to fit everything) would see it all through fog.
+    if (scene.fog && controlsRef.current) {
+      const away = camera.position.distanceTo(controlsRef.current.target);
+      scene.fog.near = Math.max(260, away * 1.6);
+      scene.fog.far = Math.max(720, away * 4);
+    }
     // Camera moves (presets, fit, focus, zoom buttons) glide along the orbit instead of jumping.
     const anim = apiRef.current.anim;
     const c = controlsRef.current;
@@ -463,12 +526,13 @@ function Rig({ apiRef, overlayRef, boxesRef, cubeRef, panMode, onReady }) {
     const { width, height } = state.size;
     camera.updateMatrixWorld();
     for (const it of entries.values()) {
-      const box = boxesRef.current.get(it.id);
-      if (!box || !it.el) {
+      const box = it.at ? null : boxesRef.current.get(it.id);
+      if ((!box && !it.at) || !it.el) {
         if (it.el) it.el.style.visibility = "hidden";
         continue;
       }
-      if (it.kind === "badge") v.set(box.max.x, box.max.y + 0.4, box.min.z);
+      if (it.at) v.set(it.at.x, it.at.y, it.at.z);
+      else if (it.kind === "badge") v.set(box.max.x, box.max.y + 0.4, box.min.z);
       else v.set((box.min.x + box.max.x) / 2, box.max.y + 0.6, (box.min.z + box.max.z) / 2);
       v.project(camera);
       if (v.z > 1) {
@@ -484,7 +548,7 @@ function Rig({ apiRef, overlayRef, boxesRef, cubeRef, panMode, onReady }) {
   return null;
 }
 
-function Lights({ bounds, shadows }) {
+function Lights({ bounds, shadows, room }) {
   const ref = useRef(null);
   const { scene } = useThree();
   useLayoutEffect(() => {
@@ -510,8 +574,8 @@ function Lights({ bounds, shadows }) {
   }, [bounds, scene]);
   return (
     <>
-      <hemisphereLight args={["#ffffff", "#cbd5e1", 0.7]} />
-      <directionalLight ref={ref} intensity={1.7} castShadow={shadows} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.035} />
+      <hemisphereLight color={room.sky} groundColor={room.ground} intensity={room.fill} />
+      <directionalLight ref={ref} intensity={room.key} castShadow={shadows} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.035} />
     </>
   );
 }
@@ -535,7 +599,7 @@ function QualityRefresh({ high }) {
 }
 
 /** Everything inside the canvas. Pure rendering — all decisions are made by Scene3D. */
-function Bench({ model, wires, selectedParts, selectedWire, hot, hoverWire, movingWire, draftView, hoverPin, highlightPins, landing, apiRef, onMeasure, boxes, bounds, readOnly, high, meter, sim }) {
+function Bench({ model, wires, selectedParts, selectedWire, hot, hoverWire, movingWire, draftView, hoverPin, highlightPins, landing, apiRef, onMeasure, boxes, bounds, readOnly, high, meter, sim, room, suggested }) {
   const partsRef = useRef(null);
   const wiresRef = useRef(null);
   useEffect(() => {
@@ -544,8 +608,8 @@ function Bench({ model, wires, selectedParts, selectedWire, hot, hoverWire, movi
   return (
     <>
       <QualityRefresh high={high} />
-      <Lights bounds={bounds} shadows={high} />
-      <Table bounds={bounds} />
+      <Lights bounds={bounds} shadows={high} room={room} />
+      <Table bounds={bounds} room={room} />
       <group ref={partsRef}>
         {model.parts.map(({ comp, def, place, base, mounted }) => (
           <PartNode3D key={comp.id} comp={comp} def={def} place={place} base={base} mounted={mounted} onMeasure={onMeasure} glow={glowOf(sim?.parts[comp.id])} pose={poseOf(sim?.parts[comp.id])} screen={sim?.parts[comp.id]?.screen || null} />
@@ -568,6 +632,10 @@ function Bench({ model, wires, selectedParts, selectedWire, hot, hoverWire, movi
         const p = model.pos.get(ref);
         return p ? <PinRing key={`h${ref}`} p={p} color="#f59e0b" r={0.62} /> : null;
       })}
+      {suggested.map((ref) => {
+        const p = model.pos.get(ref);
+        return p ? <PinHint key={`s${ref}`} p={p} few={suggested.length <= FEW_HINTS} /> : null;
+      })}
       {landing.map((p) => (
         <PinRing key={`l${p.ref}`} p={p} color="#16a34a" r={0.55} />
       ))}
@@ -589,13 +657,19 @@ function Bench({ model, wires, selectedParts, selectedWire, hot, hoverWire, movi
   );
 }
 
+const toolBtn = (on) =>
+  `flex h-8 items-center gap-1.5 rounded-lg px-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${on ? "bg-slate-900 font-medium text-surface" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`;
+
 /* ───────────── the view ───────────── */
 
 const Scene3D = forwardRef(function Scene3D(
-  { circuit, netlist, selection, onSelectionChange, onCommit, onAddPart, onNotice, issuesByPart, highlightPins, onRotate, onDelete, onDuplicate, wirePrefs, sim = null, onPress = null, readOnly = false },
+  { circuit, netlist, selection, onSelectionChange, onCommit, onAddPart, onNotice, issuesByPart, highlightPins, onRotate, onDelete, onDuplicate, wirePrefs, sim = null, onPress = null, readOnly = false, insets = NO_INSETS },
   ref
 ) {
   const wrapRef = useRef(null);
+  const insetsRef = useRef(insets);
+  insetsRef.current = insets;
+  const room = useTheme().dark ? ROOM.dark : ROOM.light;
   const apiRef = useRef({});
   const overlayRef = useRef(new Map());
   const boxesRef = useRef(new Map());
@@ -695,6 +769,9 @@ const Scene3D = forwardRef(function Scene3D(
     }
     return set;
   }, [hoverPin, netlist, highlightPins, tool, probes.red]);
+
+  // While a wire is being drawn: the pins it most likely belongs in.
+  const suggested = useMemo(() => (draft && netlist ? suggestPins(circuit, netlist, draft.from) : []), [draft?.from, circuit, netlist]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ── multimeter ── */
   const meterAt = useMemo(() => {
@@ -822,10 +899,13 @@ const Scene3D = forwardRef(function Scene3D(
     const across = Math.abs(W * Math.cos(az)) + Math.abs(D * Math.sin(az));
     const deep = Math.abs(W * Math.sin(az)) + Math.abs(D * Math.cos(az));
     const tall = deep * Math.sin(elev) + (fp.h || 4) * Math.cos(elev);
-    const aspect = Math.max(0.2, el.clientWidth / Math.max(1, el.clientHeight));
-    const vfov = (cam.fov * Math.PI) / 180;
-    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
-    const dist = clamp(Math.max(across / 2 / Math.tan(hfov / 2), tall / 2 / Math.tan(vfov / 2)) * 1.12 + (deep / 2) * Math.cos(elev) * 0.35, 12, 1100);
+    // Only the part of the canvas the panels leave free counts.
+    const cover = insetsRef.current;
+    const H = Math.max(1, el.clientHeight);
+    const half = Math.tan((cam.fov * Math.PI) / 360);
+    const freeH = Math.max(140, H - cover.top - cover.bottom);
+    const freeW = Math.max(140, el.clientWidth - cover.left - cover.right);
+    const dist = clamp(Math.max(across / 2 / ((half * freeW) / H), tall / 2 / ((half * freeH) / H)) * 1.12 + (deep / 2) * Math.cos(elev) * 0.35, 12, 1100);
     const center = new THREE.Vector3((fp.x0 + fp.x1) / 2, (fp.h || 0) / 3, (fp.z0 + fp.z1) / 2);
     moveCamera(center, center.clone().addScaledVector(d, dist), opts.instant ? 0 : 450);
     return true;
@@ -843,6 +923,7 @@ const Scene3D = forwardRef(function Scene3D(
   const setPreset = useCallback(
     (mode) => {
       setViewMode(mode);
+      moved.current = mode !== "angled";
       fitView(mode === "angled" ? VIEW_ANGLED : VIEWS[mode] || VIEW_ANGLED);
     },
     [fitView]
@@ -863,6 +944,7 @@ const Scene3D = forwardRef(function Scene3D(
   const nudgeCamera = (dTheta, dPhi, panX = 0, panZ = 0) => {
     const api = apiRef.current;
     if (!api.camera || !api.controls) return;
+    moved.current = true;
     api.anim = null;
     const cam = api.camera;
     const t = api.controls.target;
@@ -896,6 +978,7 @@ const Scene3D = forwardRef(function Scene3D(
     const q = Math.PI / 2;
     sph.theta = Math.round(sph.theta / q) * q + dir * q;
     sph.phi = clamp(sph.phi, 0.05, api.controls.maxPolarAngle);
+    moved.current = true;
     setViewMode(null);
     moveCamera(target, target.clone().add(new THREE.Vector3().setFromSpherical(sph)));
   };
@@ -904,6 +987,7 @@ const Scene3D = forwardRef(function Scene3D(
   const focusSelection = () => {
     const sel = selection.parts.map((id) => boxesRef.current.get(id)).filter(Boolean);
     if (!sel.length) return fitView();
+    moved.current = true;
     const box = sel.reduce((acc, b) => acc.union(b), sel[0].clone());
     return frame({ x0: box.min.x - 3, z0: box.min.z - 3, x1: box.max.x + 3, z1: box.max.z + 3, h: box.max.y });
   };
@@ -955,7 +1039,10 @@ const Scene3D = forwardRef(function Scene3D(
     ref,
     () => ({
       fitView: () => fitView(),
-      zoomBy,
+      zoomBy: (f) => {
+        moved.current = true;
+        zoomBy(f);
+      },
       centerWorld: () => {
         const t = apiRef.current.controls?.target;
         return t ? { x: t.x * P, y: t.z * P } : { x: 0, y: 0 };
@@ -994,6 +1081,12 @@ const Scene3D = forwardRef(function Scene3D(
     fitted.current = fitView(VIEW_ANGLED, { instant: true });
   }, [ready, size, fitView]);
 
+  // Until someone moves the view, keep the whole circuit framed as panels open and close.
+  const moved = useRef(false);
+  useEffect(() => {
+    if (fitted.current && !moved.current && tool !== "meter") fitView(VIEW_ANGLED);
+  }, [insets.left, insets.right, insets.top, insets.bottom, size]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Track orbiting so hover work pauses while the camera moves.
   useEffect(() => {
     const c = apiRef.current.controls;
@@ -1001,6 +1094,7 @@ const Scene3D = forwardRef(function Scene3D(
     const start = () => {
       apiRef.current.anim = null; // the user took the camera: stop any glide
       orbiting.current = true;
+      moved.current = true;
       markTip("view");
       setHoverPin(null);
       setHoverPart(null);
@@ -1190,6 +1284,7 @@ const Scene3D = forwardRef(function Scene3D(
   const focusPart = (id) => {
     const box = boxesRef.current.get(id);
     if (!box) return;
+    moved.current = true;
     frame({ x0: box.min.x - 3, z0: box.min.z - 3, x1: box.max.x + 3, z1: box.max.z + 3, h: box.max.y });
   };
 
@@ -1506,6 +1601,7 @@ const Scene3D = forwardRef(function Scene3D(
     e.preventDefault();
     e.stopPropagation();
     api.anim = null;
+    moved.current = true;
     if (menu) setMenu(null);
     const cam = api.camera;
     const t = api.controls.target;
@@ -1663,8 +1759,14 @@ const Scene3D = forwardRef(function Scene3D(
       const sev = issuesByPart?.get(c.id);
       if (sev === "error" || sev === "warning") items.push({ key: `b:${c.id}`, id: c.id, kind: "badge", sev });
     }
+    if (suggested.length <= FEW_HINTS) {
+      for (const ref of suggested) {
+        const at = model.pos.get(ref);
+        if (at) items.push({ key: `p:${ref}`, kind: "pin", at, text: getComponentDef(circuit.components.find((c) => c.id === parsePinRef(ref).inst)?.type)?.pinById.get(parsePinRef(ref).pin)?.label });
+      }
+    }
     return items;
-  }, [circuit.components, selection.parts, selectedParts, hoverPart, issuesByPart, prefs.names]);
+  }, [circuit.components, selection.parts, selectedParts, hoverPart, issuesByPart, prefs.names, suggested, model]);
 
   useEffect(() => {
     // Entries register through refs; drop ones that left and redraw so new ones are placed.
@@ -1719,7 +1821,7 @@ const Scene3D = forwardRef(function Scene3D(
   const status = tool === "meter"
     ? "Multimeter · click a pin for the red probe, then another for the black · drag to look around · M or Esc to go back to building"
     : draft
-    ? "Click a pin to finish the wire · click the bench to add a bend · Esc cancels"
+    ? `Click a pin to finish the wire${suggested.length ? ", the lit ones fit" : ""} · click the bench to add a bend · Esc cancels`
     : readOnly
       ? "View only · drag to look around"
       : selection.wire
@@ -1727,7 +1829,7 @@ const Scene3D = forwardRef(function Scene3D(
         : tips;
 
   return (
-    <div ref={wrapRef} tabIndex={-1} className="relative h-full w-full touch-none select-none overflow-hidden bg-[#e9edf2] outline-none" onDragOver={onDragOver} onDrop={onDrop} role="application" aria-label="3D circuit bench">
+    <div ref={wrapRef} tabIndex={-1} style={{ background: room.wall }} className="relative h-full w-full touch-none select-none overflow-hidden outline-none" onDragOver={onDragOver} onDrop={onDrop} role="application" aria-label="3D circuit bench">
       <Canvas
         frameloop="demand"
         shadows={high ? "percentage" : false}
@@ -1736,7 +1838,7 @@ const Scene3D = forwardRef(function Scene3D(
         gl={{ antialias: true, powerPreference: "high-performance" }}
         style={{ position: "absolute", inset: 0 }}
       >
-        <Rig apiRef={apiRef} overlayRef={overlayRef} boxesRef={boxesRef} cubeRef={cubeRef} panMode={spaceDown} onReady={() => setReady(true)} />
+        <Rig apiRef={apiRef} overlayRef={overlayRef} boxesRef={boxesRef} cubeRef={cubeRef} panMode={spaceDown} onReady={() => setReady(true)} insets={insets} room={room} />
         <Bench
           model={model}
           wires={wires}
@@ -1757,6 +1859,8 @@ const Scene3D = forwardRef(function Scene3D(
           high={high}
           meter={meterView}
           sim={sim}
+          room={room}
+          suggested={suggested}
         />
       </Canvas>
 
@@ -1766,85 +1870,66 @@ const Scene3D = forwardRef(function Scene3D(
           <div
             key={it.key}
             ref={(el) => {
-              if (el) overlayRef.current.set(it.key, { el, id: it.id, kind: it.kind });
+              if (el) overlayRef.current.set(it.key, { el, id: it.id, kind: it.kind, at: it.at });
             }}
             className="absolute left-0 top-0"
             style={{ visibility: "hidden" }}
           >
-            {it.kind === "badge" ? (
+            {it.kind === "pin" ? (
+              <span className="mb-2 block whitespace-nowrap rounded-md bg-trace px-1.5 py-0.5 text-[12px] font-semibold text-mask shadow" data-suggested-pin>{it.text}</span>
+            ) : it.kind === "badge" ? (
               <span className={`flex h-5 w-5 items-center justify-center rounded-full border-2 border-white text-[11px] font-bold text-white ${it.sev === "error" ? "bg-rose-600" : "bg-amber-500"}`}>!</span>
             ) : (
-              <span className={`mb-1 block whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[11px] ${it.selected ? "border-blue-200 bg-white text-blue-700" : "border-slate-200 bg-white text-slate-600"}`}>{it.text}</span>
+              <span className={`mb-1 block whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[11px] ${it.selected ? "border-blue-200 bg-surface text-blue-700" : "border-slate-200 bg-surface text-slate-600"}`}>{it.text}</span>
             )}
           </div>
         ))}
       </div>
 
-      {/* Tool, view presets and view options */}
-      <div className="absolute left-2 top-2 z-10 flex flex-wrap items-start gap-1.5 text-[12px]" data-bench-ui>
-        <div className="flex overflow-hidden rounded-md border border-slate-200 bg-white" role="group" aria-label="Bench tool">
+      <div className="pointer-events-none absolute z-10" style={insets}>
+      {/* Tool and view options */}
+      <div className="pointer-events-auto absolute left-0 top-0 flex items-start gap-1.5 text-[12.5px]" data-bench-ui>
+        <div className={`flex p-1 ${benchCard}`} role="group" aria-label="Bench tool">
           {[
             ["build", readOnly ? "Look" : "Build", "hand", "Build: move parts and draw wires"],
             ["meter", "Multimeter", "meter", "Multimeter: check what's connected (M)"]
           ].map(([id, label, icon, title]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => chooseTool(id)}
-              aria-pressed={tool === id}
-              title={title}
-              className={`flex items-center gap-1 px-2.5 py-1 ${tool === id ? "bg-slate-900 font-medium text-white" : "text-slate-600 hover:bg-slate-50"}`}
-            >
+            <button key={id} type="button" onClick={() => chooseTool(id)} aria-pressed={tool === id} title={title} className={toolBtn(tool === id)}>
               <LabIcon name={icon} className="h-3.5 w-3.5" />
-              {label}
+              <span className="max-sm:sr-only">{label}</span>
             </button>
           ))}
         </div>
-        <div className="flex overflow-hidden rounded-md border border-slate-200 bg-white" role="group" aria-label="Camera">
-          {[
-            ["angled", "Angled"],
-            ["top", "Top"]
-          ].map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setPreset(id)}
-              aria-pressed={viewMode === id}
-              className={`px-2.5 py-1 ${viewMode === id ? "bg-slate-900 font-medium text-white" : "text-slate-600 hover:bg-slate-50"}`}
-            >
-              {label}
-            </button>
-          ))}
-          <button type="button" onClick={() => fitView()} className="border-l border-slate-200 px-2 py-1 text-slate-600 hover:bg-slate-50" title="Fit everything in view (0)" aria-label="Fit everything in view">
-            <LabIcon name="fit" className="h-3.5 w-3.5" />
-          </button>
-        </div>
-        <div className="relative" ref={viewMenuRef}>
-          <button
-            type="button"
-            onClick={() => setViewMenu((v) => !v)}
-            aria-expanded={viewMenu}
-            className={`flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 ${viewMenu ? "bg-slate-100 text-slate-900" : "bg-white text-slate-600 hover:bg-slate-50"}`}
-            title="View options"
-          >
+        <div className={`relative p-1 ${benchCard}`} ref={viewMenuRef}>
+          <button type="button" onClick={() => setViewMenu((v) => !v)} aria-expanded={viewMenu} className={toolBtn(viewMenu)} title="View options">
             <LabIcon name="sliders" className="h-3.5 w-3.5" />
-            View
+            <span className="max-sm:sr-only">View</span>
           </button>
           {viewMenu ? (
-            <div className="absolute left-0 top-full z-20 mt-1 w-60 rounded-lg border border-slate-200 bg-white p-2.5 text-[12px] text-slate-700 shadow-sm" role="group" aria-label="View options">
+            <div className={`absolute left-0 top-full z-20 mt-1.5 w-60 p-3 text-[12.5px] text-slate-700 ${benchCard}`} role="group" aria-label="View options">
+              <div className="mb-2 flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Camera">
+                {[
+                  ["angled", "Angled"],
+                  ["top", "From above"]
+                ].map(([id, label]) => (
+                  <button key={id} type="button" onClick={() => setPreset(id)} aria-pressed={viewMode === id} className={`flex-1 rounded-md py-1 ${viewMode === id ? "bg-surface font-medium text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
               <label className="flex cursor-pointer items-center justify-between gap-2 py-1">
                 <span>Show all part names</span>
                 <input type="checkbox" checked={prefs.names} onChange={(e) => setPrefs((p) => ({ ...p, names: e.target.checked }))} />
               </label>
               <div className="mt-1.5 font-medium text-slate-700">Quality</div>
-              <div className="mt-1 flex overflow-hidden rounded-md border border-slate-200" role="group" aria-label="Quality">
+              <div className="mt-1 flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Quality">
                 {QUALITIES.map(([id, label]) => (
                   <button
                     key={id}
                     type="button"
                     aria-pressed={prefs.quality === id}
                     onClick={() => setPrefs((p) => ({ ...p, quality: id }))}
-                    className={`flex-1 py-1 ${prefs.quality === id ? "bg-slate-900 font-medium text-white" : "text-slate-600 hover:bg-slate-50"}`}
+                    className={`flex-1 rounded-md py-1 ${prefs.quality === id ? "bg-surface font-medium text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
                   >
                     {label}
                   </button>
@@ -1870,19 +1955,19 @@ const Scene3D = forwardRef(function Scene3D(
       </div>
 
       {/* View cube: turns with the camera; click a face to look from that side, arrows walk around. */}
-      <div className="absolute right-[36px] top-[32px] z-10 flex items-center gap-[64px]" data-bench-ui>
+      <div className="pointer-events-auto absolute right-[2px] top-[26px] z-10 flex items-center gap-[64px]" data-bench-ui>
         {[
           [-1, "Turn view left", "M15 6l-6 6 6 6"],
           [1, "Turn view right", "M9 6l6 6-6 6"]
         ].map(([d, label, path]) => (
-          <button key={label} type="button" onClick={() => turnView(d)} title={label} aria-label={label} className="flex h-5 w-5 items-center justify-center rounded border border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-900">
+          <button key={label} type="button" onClick={() => turnView(d)} title={label} aria-label={label} className="flex h-5 w-5 items-center justify-center rounded border border-slate-200 bg-surface text-slate-500 hover:border-slate-300 hover:text-slate-900">
             <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d={path} />
             </svg>
           </button>
         ))}
       </div>
-      <div className="absolute right-[62px] top-4 z-10 h-[52px] w-[52px]" style={{ perspective: 420 }} data-bench-ui role="group" aria-label="View from a side">
+      <div className="pointer-events-auto absolute right-[28px] top-[10px] z-10 h-[52px] w-[52px]" style={{ perspective: 420 }} data-bench-ui role="group" aria-label="View from a side">
         <div ref={cubeRef} className="relative h-full w-full" style={{ transformStyle: "preserve-3d" }}>
           {[
             ["top", "Top", "rotateX(90deg)"],
@@ -1897,7 +1982,7 @@ const Scene3D = forwardRef(function Scene3D(
               onClick={() => setPreset(id)}
               title={`Look from the ${label.toLowerCase()}`}
               aria-label={`Look from the ${label.toLowerCase()}`}
-              className="absolute inset-0 flex items-center justify-center border border-slate-300 bg-white text-[10px] font-semibold uppercase text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              className="absolute inset-0 flex items-center justify-center border border-slate-300 bg-surface text-[10px] font-semibold uppercase text-slate-500 hover:bg-slate-100 hover:text-slate-900"
               style={{ transform: `${rot} translateZ(26px)`, backfaceVisibility: "hidden" }}
             >
               {label}
@@ -1908,7 +1993,7 @@ const Scene3D = forwardRef(function Scene3D(
 
       {/* Multimeter reading */}
       {tool === "meter" && meterText ? (
-        <div className="absolute bottom-8 right-2 z-10 w-72 rounded-lg border border-slate-200 bg-white p-2.5 text-[12px] text-slate-700" data-bench-ui role="status" aria-label="Multimeter reading">
+        <div className={`pointer-events-auto absolute bottom-0 right-0 z-10 w-72 p-3 text-[12px] text-slate-700 ${benchCard}`} data-bench-ui role="status" aria-label="Multimeter reading">
           <div className="flex items-center justify-between">
             <span className="font-semibold text-slate-900">Multimeter</span>
             {sim ? (
@@ -1917,7 +2002,7 @@ const Scene3D = forwardRef(function Scene3D(
                   ["volt", "V⎓"],
                   ["ohm", "Ω"]
                 ].map(([id, text]) => (
-                  <button key={id} type="button" aria-pressed={meterMode === id} onClick={() => setMeterPick(id)} className={`h-6 px-2 ${meterMode === id ? "bg-slate-900 font-semibold text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}>
+                  <button key={id} type="button" aria-pressed={meterMode === id} onClick={() => setMeterPick(id)} className={`h-6 px-2 ${meterMode === id ? "bg-slate-900 font-semibold text-surface" : "bg-surface text-slate-600 hover:bg-slate-50"}`}>
                     {text}
                   </button>
                 ))}
@@ -1937,7 +2022,7 @@ const Scene3D = forwardRef(function Scene3D(
           <dl className="mt-2 space-y-0.5">
             {[
               ["red", "Red", "bg-red-600"],
-              ["black", "Black", "bg-slate-800"]
+              ["black", "Black", "bg-neutral-900"]
             ].map(([k, label, dot]) => (
               <div key={k} className="flex items-center gap-1.5">
                 <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
@@ -1961,6 +2046,9 @@ const Scene3D = forwardRef(function Scene3D(
         </div>
       ) : null}
 
+        {status ? <p className={`absolute left-0 top-[48px] max-w-[min(100%,460px)] ${status === tips ? "max-sm:hidden" : "max-sm:top-[88px]"} rounded-lg bg-surface/90 px-2.5 py-1 text-[12px] leading-snug text-slate-600`} data-bench-status>{status}</p> : null}
+      </div>
+
       {marquee ? (
         <div
           className="pointer-events-none absolute border border-blue-600 bg-blue-600/5"
@@ -1971,9 +2059,9 @@ const Scene3D = forwardRef(function Scene3D(
       {hoverInfo && hoverPin && !gesture.current ? <PinCard info={hoverInfo} sx={hoverPin.sx} sy={hoverPin.sy} size={size} live={liveAt(sim, hoverPin.ref)} /> : null}
 
       {!circuit.components.length ? (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-          <p className="max-w-sm rounded-lg border border-dashed border-slate-300 bg-white/90 px-4 py-3 text-center text-[13px] text-slate-500">
-            Drag a board and parts from the library onto the bench, or ask the assistant to set up a circuit for you.
+        <div className="pointer-events-none absolute flex items-center justify-center p-6" style={insets}>
+          <p className="max-w-sm rounded-xl bg-surface/90 px-4 py-3 text-center text-[13px] leading-relaxed text-slate-600">
+            Drag a board and parts onto the bench, press Ctrl K to find one by name, or ask the assistant to set up a circuit.
           </p>
         </div>
       ) : null}
@@ -1989,10 +2077,6 @@ const Scene3D = forwardRef(function Scene3D(
           onWireColor={(id, color) => onCommit(updateWire(circuit, id, { color }), "Wire colour")}
         />
       ) : null}
-
-      <div className="pointer-events-none absolute bottom-0 left-0 right-0 flex items-center gap-3 border-t border-slate-200 bg-white/90 px-3 py-1 text-[11.5px] text-slate-500">
-        <span className="truncate">{status}</span>
-      </div>
     </div>
   );
 });
