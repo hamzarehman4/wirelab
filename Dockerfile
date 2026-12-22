@@ -16,4 +16,7 @@ COPY --from=build /app/scripts/migrate.mjs ./scripts/migrate.mjs
 COPY --from=build /app/db ./db
 USER node
 EXPOSE 3000
+# Healthy once the server answers. Uses 127.0.0.1, which the host check always allows.
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=4 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:3000/icon.svg').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["sh", "-c", "node scripts/migrate.mjs && exec node server.js"]

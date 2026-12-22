@@ -8,6 +8,7 @@
 <h3 align="center">Build circuits for development boards on a 3D breadboard, write the firmware, and watch it run before you touch a real wire.</h3>
 
 <p align="center">
+  <a href="https://github.com/hamzarehman4/wirelab/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/hamzarehman4/wirelab/ci.yml?branch=main&style=flat-square&label=CI" alt="CI status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-00b4da?style=flat-square" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/node-%E2%89%A5%2022.9-14213c?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node 22.9 or newer">
   <img src="https://img.shields.io/badge/Next.js-15-14213c?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 15">
@@ -184,6 +185,7 @@ npm run dev          # http://localhost:3000
 | `npm test` | Unit tests. Nothing else needs to be running. |
 | `npm run test:compile` | Compile service tests. The compiling ones need `arduino-cli` with `arduino:avr` and are skipped without it. |
 | `npm run test:browser` | The whole app in Chrome. Run `npm run build` and `npm run services` first. |
+| `npm run lint` | ESLint (Next.js and React rules) |
 | `npm run build` | Production build |
 
 To run the storage tests on a real Postgres server instead of the built-in one:
@@ -226,11 +228,7 @@ Projects are stored in the `db` Docker volume. `docker compose down` keeps them;
 
 ## 🤝 Contributing
 
-Issues and pull requests are welcome. Before you open a pull request:
-
-1. Run `npm test`, and `npm run test:browser` if you changed the interface.
-2. For a database change, add a new file in `db/migrations/`. Don't edit one that has already been released.
-3. Keep parts and boards in one place: `lib/components.js`, `lib/parts/` and `lib/boards.js`.
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the checks to run and how to add a part. To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## 📄 License
 

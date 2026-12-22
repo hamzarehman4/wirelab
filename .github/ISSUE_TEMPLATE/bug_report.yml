@@ -1,0 +1,46 @@
+name: Bug report
+description: Something in WireLab doesn't work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the "Traffic light" starter
+        2. Press Start
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: board
+    attributes:
+      label: Board
+      options:
+        - Arduino Uno R3
+        - Arduino Nano
+        - Not board-specific
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: Chrome 140 on macOS 15
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How do you run WireLab?
+      options:
+        - docker compose up
+        - npm run dev
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots, the sketch, or the project file (Download in the project's menu) help a lot.

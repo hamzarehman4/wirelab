@@ -23,8 +23,6 @@ services:
 
   compile:
     build: ./services/compile
-    # The image installs the x86-64 build of arduino-cli; Docker emulates it on ARM computers.
-    platform: linux/amd64
     environment:
       COMPILE_TOKEN: ${COMPILE_TOKEN:-local}
     ports:

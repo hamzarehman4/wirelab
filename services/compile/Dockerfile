@@ -4,13 +4,28 @@
 # Listens on $PORT (default 10000).
 FROM node:22-bookworm-slim
 
+# Builds natively on x86-64 and ARM64 (Apple Silicon, Raspberry Pi 4/5). The download is checked
+# against these SHA-256 sums, taken from the release's checksums file; change them together with
+# the version.
 ARG ARDUINO_CLI_VERSION=1.5.1
+ARG ARDUINO_CLI_SHA256_AMD64=28a8e119c498a25607821c36cb2dc49e8463941b261a0d99091baa7bc692dd2b
+ARG ARDUINO_CLI_SHA256_ARM64=1e69e077479f300614d4551334e0a33f08ee40b04315d83b8e7e0e94f0d0ee62
 ARG AVR_CORE_VERSION=1.8.8
+# Set by Docker BuildKit from the platform being built.
+ARG TARGETARCH
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates curl \
   && rm -rf /var/lib/apt/lists/* \
-  && curl -fsSL "https://downloads.arduino.cc/arduino-cli/arduino-cli_${ARDUINO_CLI_VERSION}_Linux_64bit.tar.gz" | tar -xz -C /usr/local/bin arduino-cli \
+  && case "${TARGETARCH:-amd64}" in \
+       amd64) asset=64bit; sum="${ARDUINO_CLI_SHA256_AMD64}" ;; \
+       arm64) asset=ARM64; sum="${ARDUINO_CLI_SHA256_ARM64}" ;; \
+       *) echo "No arduino-cli build for ${TARGETARCH}" >&2; exit 1 ;; \
+     esac \
+  && curl -fsSL -o /tmp/arduino-cli.tar.gz "https://downloads.arduino.cc/arduino-cli/arduino-cli_${ARDUINO_CLI_VERSION}_Linux_${asset}.tar.gz" \
+  && echo "${sum}  /tmp/arduino-cli.tar.gz" | sha256sum -c - \
+  && tar -xzf /tmp/arduino-cli.tar.gz -C /usr/local/bin arduino-cli \
+  && rm /tmp/arduino-cli.tar.gz \
   && arduino-cli version
 
 # Toolchain and libraries live in a read-only (for the builder user) location.
