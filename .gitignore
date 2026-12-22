@@ -7,6 +7,9 @@ public/monaco/
 .DS_Store
 *.log
 
+# Database backups (README, "Your data"): they hold every project and your AI keys
+/backup*.sql
+
 # OpenMemory - IDE/Assistant specific rules
 .cursor/rules/openmemory.mdc
 

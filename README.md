@@ -117,7 +117,7 @@ docker compose up -d
 Open **<http://localhost:3000>** and pick an example to start.
 
 > [!TIP]
-> The first start builds the images and downloads the Arduino compiler, so it takes several minutes. After that it starts in seconds.
+> The first start builds the images and downloads the Arduino compiler. Allow around 10 minutes and 3 GB of disk space. After that it starts in seconds.
 
 ## 🎓 Guided projects
 
@@ -224,9 +224,29 @@ All settings are in `.env`, and [.env.example](.env.example) explains each one. 
 
 Projects are stored in the `db` Docker volume. `docker compose down` keeps them; `docker compose down -v` deletes them.
 
-- **Back up everything:** `docker compose exec -T db pg_dump -U lab lab > backup.sql`
 - **One project:** use **Download** in its menu on the Projects page. **Import** opens the file again, on this computer or another one.
 - **Versions:** a snapshot is saved automatically while you edit, and you can name and restore versions from the **Versions** button.
+
+**Back up everything** to a file. It also holds your AI keys, so keep it private.
+
+```sh
+docker compose exec -T db pg_dump -U lab --clean --if-exists lab > backup.sql
+```
+
+**Restore it**, on this computer or another one where WireLab is running. This replaces all the projects and AI settings that are there now.
+
+```sh
+docker compose exec -T db psql -q -U lab lab < backup.sql
+```
+
+**Update WireLab.** Your projects stay.
+
+```sh
+git pull
+docker compose up -d --build
+```
+
+On Windows, run these in Git Bash or WSL; PowerShell can't read a file with `<`.
 
 ## 🤝 Contributing
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { btn, btnPrimary } from "./labUi";
 
 const KEY = "electronic-lab-tour";
+const BELOW_TIPS = 112; // from the top of the bench to under its toolbar and three lines of tips
 
 const STEPS = [
   {
@@ -58,24 +59,36 @@ export default function LabTour({ ready, guided = false }) {
     return () => window.removeEventListener("resize", measure);
   }, [measure]);
 
-  const finish = () => {
+  const finish = useCallback(() => {
     try {
       window.localStorage.setItem(KEY, "done");
     } catch {
       /* private mode: shows again next time */
     }
     setStep(-1);
-  };
+  }, []);
 
-  if (step < 0) return null;
+  // Esc skips the tour, unless it belongs to a field or to a window open on top.
+  const open = step >= 0;
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => {
+      if (e.key !== "Escape" || e.target.closest?.("input, textarea, select, [contenteditable=true]") || document.querySelector("[aria-modal=true]")) return;
+      finish();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, finish]);
+
+  if (!open) return null;
   const s = STEPS[step];
   const last = step === STEPS.length - 1;
   const W = 300;
   let pos = { left: 24, top: 80 };
   if (rect) {
-    if (s.side === "right") pos = { left: Math.min(rect.right + 12, window.innerWidth - W - 12), top: rect.top + 60 };
+    if (s.side === "right") pos = { left: Math.min(rect.right + 12, window.innerWidth - W - 12), top: rect.top + BELOW_TIPS };
     else if (s.side === "below") pos = { left: Math.max(12, Math.min(rect.right - W, window.innerWidth - W - 12)), top: rect.bottom + 10 };
-    else pos = { left: rect.left + 24, top: rect.top + 24 };
+    else pos = { left: rect.left + 24, top: rect.top + BELOW_TIPS };
   }
 
   return (

@@ -4,6 +4,7 @@ node_modules
 public/monaco
 .env
 .env.*
+backup*.sql
 test
 services
 docs

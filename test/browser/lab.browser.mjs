@@ -162,6 +162,35 @@ test("the Lab in a browser", { timeout: 150_000 }, async (t) => {
   });
 
   const flows = {
+    "the quick tour leaves the tips readable, and Esc skips it for good": async () => {
+      const p = await create({ name: "Tour", board: "arduino-uno", starter: "blink" });
+      const page = await open(`/projects/${p.id}`, { tour: true });
+      const tour = page.locator("[data-lab-tour]");
+      const tips = page.locator("[data-bench-status]");
+      await tips.waitFor();
+      for (const step of ["1", "2"]) {
+        await page.locator(`[data-lab-tour="${step}"]`).waitFor();
+        const [card, tip] = [await tour.boundingBox(), await tips.boundingBox()];
+        assert.ok(card.y >= tip.y + tip.height, `step ${step} covers the tips`);
+        await shot(page, `tour-${step}`);
+        if (step === "1") await tour.getByRole("button", { name: "Next" }).click();
+      }
+      // Esc in a field or in a window on top is for that field or window.
+      await page.getByPlaceholder("Search parts").press("Escape");
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.locator("[data-palette]").waitFor();
+      await page.keyboard.press("Escape");
+      await page.locator("[data-palette]").waitFor({ state: "detached" });
+      assert.equal(await tour.count(), 1);
+      await tour.getByText("Quick tour").click(); // out of the search box
+      await page.keyboard.press("Escape");
+      await tour.waitFor({ state: "detached" });
+      await page.reload();
+      await tips.waitFor();
+      assert.equal(await tour.count(), 0);
+      await page.context().close();
+    },
+
     "code typed in the editor is saved to Postgres and survives a reload": async () => {
       const p = await create({ name: "Typing", board: "arduino-uno", starter: "blink" });
       const page = await open(`/projects/${p.id}`);
